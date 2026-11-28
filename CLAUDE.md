@@ -522,10 +522,14 @@ todavía se puede vender. Cuidado con el orden de los `if`: `is_reserved` implic
   React Router no lo hace solo: sin esto, salir de la home —que es larga— dejaba al
   visitante caído en mitad del catálogo, o directo en el paginador cuando la página
   destino era más corta y el navegador recortaba el scroll
-- La única excepción es `state.restoreScroll`, que manda el botón "Volver al catálogo"
-  del detalle de producto: ahí la gracia es caer exactamente donde estabas
-- `catalog_state` (página, filtros y scroll) **solo se consume con `restoreScroll`** y se
-  borra al montar. Si no, una visita nueva hereda la página y los filtros de la anterior
+- La única excepción es el regreso al catálogo desde un producto: el botón "Volver al
+  catálogo" (`state.restoreScroll`) o el atrás del navegador (POP) cuando cae en la misma
+  URL que se guardó. Ahí la gracia es caer exactamente donde estabas. La regla vive en
+  `isCatalogReturn()` (`lib/catalogState.ts`) y la usan `ScrollToTop` y `CatalogPage`
+- `catalog_state` (página, filtros y scroll) **solo se consume en ese regreso** y se
+  borra al montar. Si no, una visita nueva hereda la página y los filtros de la anterior.
+  Por eso `ScrollToTop` lo evalúa dentro del efecto y depende solo de la URL: en el
+  siguiente render la llave ya no existe y mandaría la vista arriba
 - La restauración va en `useLayoutEffect` y sin `requestAnimationFrame`: corre antes del
   paint —nada de parpadeo— y no depende de que el bucle de animación esté vivo
 
@@ -717,9 +721,10 @@ espera: sin eso, cada letra tecleada dejaría una entrada en el historial y el b
 "atrás" habría que pulsarlo una vez por carácter.
 
 Al abrir un link, **la URL gana sobre `catalog_state`**: quien recibe el link tiene que
-ver ese filtro y no el de su propia visita anterior. Y `catalog_state` guarda la query
-completa (no solo la categoría) porque "Volver al catálogo" desde un producto debe
-reponer también búsqueda y tallas.
+ver ese filtro y no el de su propia visita anterior. Y `catalog_state.path` guarda la URL
+completa —pathname + query— porque "Volver al catálogo" debe reponer la categoría (que
+vive en el path, `/catalogo/<slug>`) y también búsqueda y tallas. Guardar solo la query
+devolvía al catálogo entero.
 
 El botón **Compartir** usa `navigator.share` cuando existe —en móvil abre el menú nativo,
 que es por donde sale a WhatsApp— y cae a copiar al portapapeles en escritorio. Solo se

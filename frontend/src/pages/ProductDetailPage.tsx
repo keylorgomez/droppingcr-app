@@ -26,6 +26,7 @@ import { STORE_WHATSAPP, ROUTES } from "../constants/app";
 import { cn } from "../lib/utils";
 import { useSeo, productJsonLd, breadcrumbJsonLd } from "../lib/seo";
 import { discountedPrice } from "../lib/formatters";
+import { readCatalogState } from "../lib/catalogState";
 import { SHIPPING_RATES } from "../config/shipping";
 import { SINPE_MOVIL } from "../config/payments";
 
@@ -413,15 +414,13 @@ function ProductContent({ product }: { product: ProductDetail }) {
   }
 
   function goBackToCatalog() {
-    try {
-      // Se repone la query completa —categoría, búsqueda y tallas— y no solo el
-      // filtro: si no, volver de un producto vacía la búsqueda que traía.
-      const saved = sessionStorage.getItem("catalog_state");
-      const query = saved ? (JSON.parse(saved).query ?? "") : "";
-      navigate(`${ROUTES.CATALOG}${query}`, { state: { restoreScroll: true } });
-    } catch {
-      navigate(ROUTES.CATALOG, { state: { restoreScroll: true } });
-    }
+    // Se repone la URL completa —categoría (path), búsqueda y tallas (query)—:
+    // si no, volver de un producto cae en el catálogo entero.
+    const saved = readCatalogState();
+    const path = saved?.path?.startsWith(ROUTES.CATALOG)
+      ? saved.path
+      : `${ROUTES.CATALOG}${saved?.query ?? ""}`;
+    navigate(path, { state: { restoreScroll: true } });
   }
 
   return (

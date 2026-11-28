@@ -1,7 +1,8 @@
 import FloatingWhatsApp from "../components/ui/FloatingWhatsApp";
 import { useCatalogProducts } from "../hooks/useCatalogProducts";
 import { useMemo, useEffect, useLayoutEffect, useState, useRef } from "react";
-import { useNavigate, useSearchParams, useLocation, useParams, Link } from "react-router-dom";
+import { useNavigate, useNavigationType, useSearchParams, useLocation, useParams, Link } from "react-router-dom";
+import { CATALOG_STATE_KEY, isCatalogReturn, readCatalogState } from "../lib/catalogState";
 import { categoryCopy } from "../config/categoryCopy";
 import { Search, X, ChevronDown, SlidersHorizontal, ChevronLeft, ChevronRight, Share2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -88,25 +89,6 @@ function sortProducts(list: CatalogProduct[], sort: SortKey): CatalogProduct[] {
 /** Espera a que la persona deje de escribir antes de reescribir la URL. */
 const URL_SYNC_DELAY_MS = 400;
 
-interface SavedCatalogState {
-  page?:          number;
-  query?:         string;
-  scrollY?:       number;
-  filter?:        string;
-  search?:        string;
-  selectedSizes?: string[];
-  selectedFits?:  FitType[];
-  sort?:          SortKey;
-}
-
-function readSavedState(): SavedCatalogState | null {
-  try {
-    const raw = sessionStorage.getItem("catalog_state");
-    return raw ? (JSON.parse(raw) as SavedCatalogState) : null;
-  } catch {
-    return null;
-  }
-}
 
 function ProductCardSkeleton() {
   return (
@@ -132,8 +114,12 @@ export default function CatalogPage() {
   // `catalog_state` solo vale cuando se vuelve desde el detalle de un producto.
   // Si no se comprueba, una visita nueva desde la home hereda página, filtros y
   // scroll de la sesión anterior.
-  const restoring = (location.state as { restoreScroll?: boolean } | null)?.restoreScroll === true;
-  const savedState = restoring ? readSavedState() : null;
+  const navigationType = useNavigationType();
+  const [savedState] = useState(() =>
+    isCatalogReturn(location.pathname, location.search, location.state, navigationType)
+      ? readCatalogState()
+      : null
+  );
 
   // La URL manda sobre el estado guardado: si alguien abre un link compartido,
   // tiene que ver ese filtro y no el de su visita anterior.
@@ -154,7 +140,9 @@ export default function CatalogPage() {
   });
   const [sort, setSort] = useState<SortKey>(() => {
     const fromUrl = searchParams.get(PARAM.SORT);
-    return isSortKey(fromUrl) ? fromUrl : savedState?.sort ?? "recomendado";
+    if (isSortKey(fromUrl)) return fromUrl;
+    const saved = savedState?.sort ?? null;
+    return isSortKey(saved) ? saved : "recomendado";
   });
   const [page, setPage]                   = useState<number>(savedState?.page ?? 1);
 
@@ -184,7 +172,7 @@ export default function CatalogPage() {
   // próxima visita y devuelve al visitante a una página que ya no pidió.
   // De dejar la vista arriba se encarga <ScrollToTop />.
   useEffect(() => {
-    sessionStorage.removeItem("catalog_state");
+    sessionStorage.removeItem(CATALOG_STATE_KEY);
   }, []);
 
   // Close desktop dropdown on outside click
@@ -727,11 +715,12 @@ export default function CatalogPage() {
                   is_sold_out={product.is_sold_out}
                   is_reserved={product.is_reserved}
                   onClick={() => {
-                    sessionStorage.setItem("catalog_state", JSON.stringify({
+                    sessionStorage.setItem(CATALOG_STATE_KEY, JSON.stringify({
                       page, scrollY: window.scrollY, filter, search, selectedSizes, selectedFits, sort,
-                      // La query entera: al volver hay que reponer también
-                      // búsqueda y tallas, no solo la categoría.
-                      query: window.location.search,
+                      // Ruta + query: la categoría vive en el path
+                      // (/catalogo/<slug>) y búsqueda y tallas en la query.
+                      // Guardar solo la query devolvía al catálogo completo.
+                      path: window.location.pathname + window.location.search,
                     }));
                   }}
                   href={ROUTES.PRODUCT(product.slug)}
