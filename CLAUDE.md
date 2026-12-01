@@ -487,6 +487,16 @@ home. **Apartada (3) va antes que agotada (4)**: las dos tienen stock 0, pero un
 todavía se puede vender. Cuidado con el orden de los `if`: `is_reserved` implica
 `is_sold_out`, así que hay que preguntar por la apartada primero o nunca se distingue.
 
+**Descuentos = rebajado y con stock**
+`isBuyableDeal()` (`productService.ts`) decide qué cuenta como oferta: la página de
+Descuentos, el link del header/sidebar y el % del banner. Una agotada rebajada no se
+puede comprar, y listarla era justo lo que frustraba a quien entraba a buscar ofertas.
+
+**Admin → Productos (`/admin/products`)**
+Única vista con todo el inventario (oculto y archivado incluidos): edición en línea de
+precio, %, Nuevo y Visible, y acciones masivas. "Dejar en precio final" calcula el %
+entero por pieza, así que el precio puede quedar unos colones arriba o abajo.
+
 **Badge "NUEVO"**
 - Se activa con el check al publicar y **expira solo a los 30 días** (`NEW_BADGE_DAYS`),
   leyendo `new_since`. No hay cron: el cálculo es en el cliente

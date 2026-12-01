@@ -8,7 +8,7 @@ import { useCart } from "../../context/CartContext";
 import { useToast } from "./Toast";
 import { t } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
-import { type CatalogProduct } from "../../services/productService";
+import { type CatalogProduct, isBuyableDeal } from "../../services/productService";
 import { ROUTES, MARQUEE_ITEMS } from "../../constants/app";
 import Logo from "./Logo";
 import Marquee from "./Marquee";
@@ -24,7 +24,7 @@ function getInitials(firstName: string | null, lastName: string | null) {
 const navLinks = [
   { label: "Catálogo",   href: ROUTES.CATALOG,                       show: () => true },
   { label: "Nuevo",      href: ROUTES.catalogFilter("nuevo"),        show: (p: CatalogProduct[]) => p.some((x) => x.is_listed && x.is_new) },
-  { label: "Descuentos", href: ROUTES.catalogFilter("descuentos"),   show: (p: CatalogProduct[]) => p.some((x) => x.is_listed && x.discount_percentage > 0) },
+  { label: "Descuentos", href: ROUTES.catalogFilter("descuentos"),   show: (p: CatalogProduct[]) => p.some((x) => x.is_listed && isBuyableDeal(x)) },
 ];
 
 interface HeaderProps {

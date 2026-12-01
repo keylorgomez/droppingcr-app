@@ -16,6 +16,9 @@ import WhatsAppIcon from "../components/ui/WhatsAppIcon";
 import ShippingPicker from "../components/cart/ShippingPicker";
 import { EMPTY_SHIPPING, shippingQuote, type ShippingChoice } from "../lib/shippingQuote";
 
+// El envío más barato: con él se arma el total estimado antes de elegir zona.
+const MIN_SHIPPING = Math.min(...Object.values(SHIPPING_RATES));
+
 // ── Skeleton ───────────────────────────────────────────────────────────────
 
 function CartSkeleton() {
@@ -368,11 +371,25 @@ export default function CartPage() {
                     </div>
                     <ShippingPicker value={shipping} onChange={setShipping} />
                     {!quote && (
-                      <p className="text-[11px] text-ink-400 leading-relaxed">
+                      <p className="text-[11.5px] text-ink-500 leading-relaxed">
                         Mensajero ₡{SHIPPING_RATES.MENSAJERO.toLocaleString("en-US")} · Correos GAM ₡{SHIPPING_RATES.CORREOS_GAM.toLocaleString("en-US")} · Fuera del GAM ₡{SHIPPING_RATES.CORREOS_FUERA_GAM.toLocaleString("en-US")} · Grecia gratis
                       </p>
                     )}
                   </div>
+
+                  {/* Sin zona todavía, el total ya incluye el envío más barato: ver
+                      solo el subtotal hacía que el monto final sorprendiera en el chat. */}
+                  {!quote && (
+                    <div className="flex items-baseline justify-between text-sm border-t border-ink-100 pt-2">
+                      <span className="flex flex-col">
+                        <span className="text-ink-900 font-medium">Total estimado</span>
+                        <span className="text-[11.5px] text-ink-500">Con envío desde ₡{MIN_SHIPPING.toLocaleString("en-US")} · se ajusta al elegir zona</span>
+                      </span>
+                      <span className="font-bold text-ink-900 text-lg tnum">
+                        ₡{(subtotal + MIN_SHIPPING).toLocaleString("en-US")}
+                      </span>
+                    </div>
+                  )}
 
                   {quote && (
                     <>

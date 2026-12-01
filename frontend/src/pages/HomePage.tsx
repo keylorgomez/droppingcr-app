@@ -13,7 +13,7 @@ import SectionHeading from "../components/home/SectionHeading";
 import CategoryTiles, { type CategoryTile } from "../components/home/CategoryTiles";
 import HowToBuy from "../components/home/HowToBuy";
 import { SHIPPING_RATES } from "../config/shipping";
-import { catalogSortRank, type CatalogProduct } from "../services/productService";
+import { catalogSortRank, isBuyableDeal, type CatalogProduct } from "../services/productService";
 import { ROUTES, MARQUEE_ITEMS, HERO_IMAGES, CATEGORY_IMAGES, MAX_HERO_SLIDES } from "../constants/app";
 import { useSeo, organizationJsonLd } from "../lib/seo";
 
@@ -56,7 +56,7 @@ export default function HomePage() {
   const visible = useMemo(() => products.filter((p) => p.is_active && p.is_listed), [products]);
 
   const maxDiscountPercent = useMemo(
-    () => visible.reduce((max, p) => (p.discount_percentage > max ? p.discount_percentage : max), 0),
+    () => visible.reduce((max, p) => (isBuyableDeal(p) && p.discount_percentage > max ? p.discount_percentage : max), 0),
     [visible]
   );
 
@@ -132,7 +132,7 @@ export default function HomePage() {
       <HeroDrop
         images={heroImages(visible)}
         latest={latest}
-        newCount={visible.filter((p) => p.is_new && !p.is_sold_out).length}
+        newCount={visible.filter((p) => p.is_new).length}
       />
 
       <Marquee items={[...MARQUEE_ITEMS]} />
@@ -164,6 +164,7 @@ export default function HomePage() {
                 discount_percentage={product.discount_percentage}
                 is_sold_out={product.is_sold_out}
                 is_reserved={product.is_reserved}
+                isLastPiece={product.is_last_piece}
                 sizes={product.sizes}
                 fit={product.fit_type}
                 href={ROUTES.PRODUCT(product.slug)}

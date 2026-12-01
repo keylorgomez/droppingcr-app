@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, type MouseEvent } from "react";
 import StockAlert from "../components/ui/StockAlert";
 import { useCatalogProducts } from "../hooks/useCatalogProducts";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -267,6 +267,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
   // Barra de compra fija en celular: aparece cuando los botones principales
   // salen de pantalla, así la compra está siempre a un toque.
   const actionsRef = useRef<HTMLDivElement>(null);
+  const sizesRef   = useRef<HTMLDivElement>(null);
   const [actionsVisible, setActionsVisible] = useState(true);
   useEffect(() => {
     const node = actionsRef.current;
@@ -370,11 +371,16 @@ function ProductContent({ product }: { product: ProductDetail }) {
     setSoldOutAlert(null);
   }
 
+  // Lleva la vista a las tallas y deja el aviso pegado al botón: un toast en
+  // la esquina pasaba desapercibido y el salto hacía tocar otro botón sin querer.
+  function requireSize() {
+    setSizeError(true);
+    sizesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   async function handleAddToCart() {
     if (!selectedSize) {
-      setSizeError(true);
-      // Desde la barra fija, llevar a la persona a elegir la talla.
-      actionsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      requireSize();
       return;
     }
     setSizeError(false);
@@ -397,6 +403,14 @@ function ProductContent({ product }: { product: ProductDetail }) {
       });
     } finally {
       setAddingToCart(false);
+    }
+  }
+
+  // Sin talla el chat arrancaba con "¿qué talla?": se pide antes de abrirlo.
+  function handleWhatsAppBuy(event: MouseEvent) {
+    if (sizes.length > 0 && !selectedSize) {
+      event.preventDefault();
+      requireSize();
     }
   }
 
@@ -602,9 +616,15 @@ function ProductContent({ product }: { product: ProductDetail }) {
 
           {/* Tallas */}
           {sizes.length > 0 && (
-            <div className="mt-9">
+            <div
+              ref={sizesRef}
+              className={cn(
+                "mt-9 -mx-3 px-3 py-3 rounded-card border transition-colors duration-300",
+                sizeError ? "border-ink-900" : "border-transparent"
+              )}
+            >
               <div className="flex items-baseline justify-between gap-4 mb-3">
-                <p className="type-eyebrow text-ink-400">Talla</p>
+                <p className="type-eyebrow text-[12px] text-ink-600">Talla</p>
                 <AnimatePresence>
                   {sizeError && (
                     <motion.p
@@ -636,8 +656,9 @@ function ProductContent({ product }: { product: ProductDetail }) {
                           ? "bg-ink-900 text-bone border-ink-900"
                           : inStock
                             ? "border-ink-200 text-ink-900 hover:border-ink-900"
-                            : "border-ink-100 text-ink-300 cursor-not-allowed line-through"
+                            : "border-ink-100 bg-ink-50 text-ink-400 cursor-not-allowed line-through decoration-2 decoration-ink-400"
                       )}
+                      aria-label={inStock ? `Talla ${size}` : `Talla ${size} agotada`}
                     >
                       {size}
                       {isApartada && (
@@ -689,6 +710,11 @@ function ProductContent({ product }: { product: ProductDetail }) {
               </>
             ) : (
               <>
+                {sizeError && (
+                  <p role="alert" className="text-[13px] font-semibold text-ink-900 text-center">
+                    Elegí una talla para continuar
+                  </p>
+                )}
                 <motion.button
                   onClick={handleAddToCart}
                   disabled={addingToCart}
@@ -701,6 +727,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
 
                 <a
                   href={whatsappBuyUrl}
+                  onClick={handleWhatsAppBuy}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-outline w-full"
@@ -765,6 +792,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
               </div>
               <a
                 href={whatsappBuyUrl}
+                onClick={handleWhatsAppBuy}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Comprar por WhatsApp"
@@ -824,6 +852,7 @@ function RelatedProducts({ product }: { product: ProductDetail }) {
             discount_percentage={p.discount_percentage}
             is_sold_out={p.is_sold_out}
             is_reserved={p.is_reserved}
+            isLastPiece={p.is_last_piece}
             sizes={p.sizes}
                 fit={p.fit_type}
             href={ROUTES.PRODUCT(p.slug)}

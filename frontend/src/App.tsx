@@ -21,6 +21,7 @@ const MyOrdersPage      = lazy(() => import("./pages/MyOrdersPage"));
 const CartPage          = lazy(() => import("./pages/CartPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const ProductFormPage   = lazy(() => import("./pages/admin/ProductFormPage"));
+const ProductsPage      = lazy(() => import("./pages/admin/ProductsPage"));
 const EditProductPage   = lazy(() => import("./pages/admin/EditProductPage"));
 const CategoriesPage    = lazy(() => import("./pages/admin/CategoriesPage"));
 const DebtPage          = lazy(() => import("./pages/admin/DebtPage"));
@@ -102,6 +103,7 @@ export default function App() {
                 <Route path="/reset-password"          element={<ResetPasswordPage />} />
 
                 {/* Admin-only routes */}
+                <Route path="/admin/products"          element={<AdminRoute><ProductsPage /></AdminRoute>} />
                 <Route path="/admin/products/new"      element={<AdminRoute><ProductFormPage /></AdminRoute>} />
                 <Route path="/admin/products/:id/edit" element={<AdminRoute><EditProductPage /></AdminRoute>} />
                 <Route path="/admin/categories"        element={<AdminRoute><CategoriesPage /></AdminRoute>} />
