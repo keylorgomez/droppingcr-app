@@ -498,46 +498,52 @@ export default function NewOrderModal({ onClose, initialCart }: NewOrderModalPro
                         </button>
                       </div>
 
-                      {/* Renglón 2: cantidad y precio */}
-                      <div className="flex items-center justify-between gap-3 pl-[50px]">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => updateCartItem(item.tempId, "quantity", item.quantity - 1)}
-                            disabled={item.quantity <= 1}
-                            aria-label="Restar uno"
-                            className="w-8 h-8 rounded-btn border border-ink-200 flex items-center justify-center
-                                       text-ink-500 hover:border-ink-900 hover:text-ink-900 disabled:opacity-40 transition-colors"
-                          >
-                            <Minus size={12} />
-                          </button>
-                          <span className="w-6 text-center text-[13px] tnum text-ink-900">{item.quantity}</span>
-                          <button
-                            type="button"
-                            onClick={() => updateCartItem(item.tempId, "quantity", item.quantity + 1)}
-                            disabled={item.quantity >= item.maxStock}
-                            aria-label="Sumar uno"
-                            className="w-8 h-8 rounded-btn border border-ink-200 flex items-center justify-center
-                                       text-ink-500 hover:border-ink-900 hover:text-ink-900 disabled:opacity-40 transition-colors"
-                          >
-                            <Plus size={12} />
-                          </button>
+                      {/* Renglón 2: cantidad y precio. En celular arranca desde el borde
+                          (sin la sangría de la foto) para que el precio no se salga. */}
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:pl-[50px]">
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => updateCartItem(item.tempId, "quantity", item.quantity - 1)}
+                              disabled={item.quantity <= 1}
+                              aria-label="Restar uno"
+                              className="w-9 h-9 rounded-btn border border-ink-200 flex items-center justify-center
+                                         text-ink-500 hover:border-ink-900 hover:text-ink-900 disabled:opacity-40 transition-colors"
+                            >
+                              <Minus size={13} />
+                            </button>
+                            <span className="w-6 text-center text-[14px] tnum text-ink-900">{item.quantity}</span>
+                            <button
+                              type="button"
+                              onClick={() => updateCartItem(item.tempId, "quantity", item.quantity + 1)}
+                              disabled={item.quantity >= item.maxStock}
+                              aria-label="Sumar uno"
+                              className="w-9 h-9 rounded-btn border border-ink-200 flex items-center justify-center
+                                         text-ink-500 hover:border-ink-900 hover:text-ink-900 disabled:opacity-40 transition-colors"
+                            >
+                              <Plus size={13} />
+                            </button>
+                          </div>
                           {item.quantity >= item.maxStock && (
-                            <span className="text-[11px] text-ink-500 ml-1">máx. {item.maxStock}</span>
+                            <span className="text-[11px] text-ink-500 whitespace-nowrap">
+                              {item.maxStock === 1 ? "Única unidad" : `Máximo ${item.maxStock}`}
+                            </span>
                           )}
                         </div>
 
-                        <div className="flex flex-col items-end gap-0.5">
-                          <div className="flex items-center rounded-btn border border-ink-200 focus-within:border-ink-900 px-2 h-8">
-                            <span className="text-[12px] text-ink-400 mr-1">₡</span>
+                        <div className="flex flex-col items-end gap-1 min-w-0">
+                          <label className="flex items-center w-full max-w-[140px] h-9 rounded-btn border border-ink-200 focus-within:border-ink-900 px-2.5">
+                            <span className="text-[13px] text-ink-400 mr-1 shrink-0">₡</span>
                             <MoneyInput
+                              aria-label={`Precio de ${item.product_name}`}
                               value={String(item.sale_price)}
                               onChange={(raw) => updateCartItem(item.tempId, "sale_price", Number(raw) || 0)}
-                              className="w-[72px] text-right text-[13px] tnum outline-none bg-transparent"
+                              className="w-full min-w-0 text-right text-[14px] tnum outline-none bg-transparent"
                             />
-                          </div>
+                          </label>
                           {margin !== null && (
-                            <p className={`text-[10.5px] font-semibold ${marginCls}`}>margen {margin.toFixed(0)}%</p>
+                            <p className={`text-[11px] font-semibold whitespace-nowrap ${marginCls}`}>margen {margin.toFixed(0)}%</p>
                           )}
                         </div>
                       </div>
