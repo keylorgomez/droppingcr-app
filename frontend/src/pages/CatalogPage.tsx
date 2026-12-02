@@ -4,50 +4,28 @@ import { useMemo, useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useNavigate, useNavigationType, useSearchParams, useLocation, useParams, Link } from "react-router-dom";
 import { CATALOG_STATE_KEY, isCatalogReturn, readCatalogState } from "../lib/catalogState";
 import { categoryCopy } from "../config/categoryCopy";
-import { Search, X, ChevronDown, SlidersHorizontal, ChevronLeft, ChevronRight, Share2 } from "lucide-react";
+import { Search, X, ChevronDown, SlidersHorizontal, Share2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Header from "../components/ui/Header";
 import PromoBanner from "../components/PromoBanner";
 import ProductCard from "../components/catalog/ProductCard";
 import { catalogSortRank, isBuyableDeal } from "../services/productService";
-import { matchesSearch, discountedPrice } from "../lib/formatters";
+import { matchesSearch, discountedPrice, normalizeText } from "../lib/formatters";
 import { compareSizes, normalizeSize, sizeGroup, type SizeGroup } from "../lib/sizes";
 import { SizeFilter, FitFilter } from "../components/catalog/CatalogFilters";
 import { FIT_INFO, FIT_TYPES, isFitType, type FitType } from "../lib/fitType";
 import type { CatalogProduct } from "../services/productService";
-import { ROUTES } from "../constants/app";
+import { ROUTES, FOOTBALL_TEAMS } from "../constants/app";
 import { useAuth } from "../context/AuthContext";
 import { useSeo, breadcrumbJsonLd } from "../lib/seo";
 import { useToast } from "../components/ui/Toast";
 import { cn } from "../lib/utils";
 
-const PAGE_SIZE = 12;
+// "Ver más" de a 24 en vez de páginas de 12: diez páginas en celular cansaban.
+// `page` pasa a significar cuántos bloques hay cargados; así catalog_state no
+// cambia de forma y volver de un producto repone los mismos bloques y el scroll.
+const PAGE_SIZE = 24;
 const GRID_ANCHOR = "grid";
-
-/** En celular entran menos botones: hasta 5 páginas seguidas y, si hay más, solo la actual entre la primera y la última. */
-function getPageItems(current: number, total: number, compact = false): (number | "…")[] {
-  if (total <= (compact ? 5 : 7)) return Array.from({ length: total }, (_, i) => i + 1);
-
-  // Celular: máximo 5 posiciones. En los extremos se ven las vecinas.
-  if (compact) {
-    if (current <= 3)         return [1, 2, 3, "…", total];
-    if (current >= total - 2) return [1, "…", total - 2, total - 1, total];
-    return [1, "…", current, "…", total];
-  }
-
-  const delta = 1;
-  const items: (number | "…")[] = [1];
-
-  const rangeStart = Math.max(2, current - delta);
-  const rangeEnd   = Math.min(total - 1, current + delta);
-
-  if (rangeStart > 2) items.push("…");
-  for (let i = rangeStart; i <= rangeEnd; i++) items.push(i);
-  if (rangeEnd < total - 1) items.push("…");
-
-  items.push(total);
-  return items;
-}
 
 /** Nombres de los parámetros de URL. Cambiarlos rompe links ya compartidos. */
 const PARAM = { FILTER: "filter", QUERY: "q", SIZES: "tallas", VERSION: "version", SORT: "orden" } as const;
@@ -166,7 +144,6 @@ export default function CatalogPage() {
 
   // Pending actions after paginated re-renders
   const pendingScrollRef   = useRef<number | null>(savedState?.scrollY ?? null);
-  const scrollToGridRef    = useRef(false);
 
   // El estado guardado se consume una sola vez: si no se borra, revive en la
   // próxima visita y devuelve al visitante a una página que ya no pidió.
@@ -303,18 +280,9 @@ export default function CatalogPage() {
     [byCategory, search, selectedSizes, selectedFits, sort]
   );
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-
-  // Paginación compacta en pantallas angostas (iPhone SE: 7 botones de 40px no entran).
-  const [compactPager, setCompactPager] = useState(() => window.matchMedia("(max-width: 639px)").matches);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 639px)");
-    const onChange = (e: MediaQueryListEvent) => setCompactPager(e.matches);
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
+  const shownCount = Math.min(filtered.length, page * PAGE_SIZE);
   const paginated  = useMemo(
-    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    () => filtered.slice(0, page * PAGE_SIZE),
     [filtered, page]
   );
 
@@ -328,14 +296,6 @@ export default function CatalogPage() {
     const y = pendingScrollRef.current;
     pendingScrollRef.current = null;
     window.scrollTo({ top: y, left: 0, behavior: "instant" });
-  }, [paginated, isLoading]);
-
-  // Al cambiar de página, volver al inicio de la grilla (no al tope: los
-  // filtros quedan a la vista).
-  useEffect(() => {
-    if (isLoading || !scrollToGridRef.current) return;
-    scrollToGridRef.current = false;
-    document.getElementById(GRID_ANCHOR)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [paginated, isLoading]);
 
   // Preview count inside the mobile modal
@@ -353,6 +313,17 @@ export default function CatalogPage() {
     const cat = products.flatMap((p) => p.categories).find((c) => c.slug === filter);
     return cat?.name ?? filter;
   }, [filter, products]);
+
+  // Chips de equipo: solo los que tienen piezas en lo que se está viendo.
+  const teamChips = useMemo(
+    () => FOOTBALL_TEAMS
+      .map((team) => ({ ...team, count: byCategory.filter((p) => matchesSearch(p.name, team.q)).length }))
+      .filter((team) => team.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10),
+    [byCategory]
+  );
+  const activeTeam = normalizeText(search.trim());
 
   const hasLocalFilter = Boolean(search.trim() || selectedSizes.length > 0 || selectedFits.length > 0);
   const activeFilterCount = (search.trim() ? 1 : 0) + selectedSizes.length + selectedFits.length
@@ -699,6 +670,30 @@ export default function CatalogPage() {
         </AnimatePresence>
 
         {/* ── Grilla ───────────────────────────────────────────────── */}
+        {teamChips.length >= 2 && (
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap mb-6" aria-label="Buscar por equipo">
+            {teamChips.map((team) => {
+              const active = activeTeam === team.q;
+              return (
+                <button
+                  key={team.q}
+                  type="button"
+                  onClick={() => setSearch(active ? "" : team.q)}
+                  aria-pressed={active}
+                  className={cn(
+                    "shrink-0 h-9 px-3.5 rounded-btn border text-[12.5px] transition-colors",
+                    active
+                      ? "bg-ink-900 border-ink-900 text-bone"
+                      : "border-ink-200 text-ink-700 hover:border-ink-900 hover:text-ink-900"
+                  )}
+                >
+                  {team.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div id={GRID_ANCHOR} className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-10 scroll-mt-24">
           {isLoading
             ? Array.from({ length: PAGE_SIZE }).map((_, i) => <ProductCardSkeleton key={i} />)
@@ -735,60 +730,23 @@ export default function CatalogPage() {
           }
         </div>
 
-        {/* ── Paginación ───────────────────────────────────────────── */}
-        {!isLoading && totalPages > 1 && (
-          <div className="flex flex-col items-center gap-4 mt-20">
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => { scrollToGridRef.current = true; setPage((p: number) => Math.max(1, p - 1)); }}
-                disabled={page === 1}
-                aria-label="Página anterior"
-                className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-btn border border-ink-200 text-ink-500
-                           hover:border-ink-900 hover:text-ink-900 transition-colors
-                           disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:border-ink-200"
-              >
-                <ChevronLeft size={16} />
-              </button>
-
-              {getPageItems(page, totalPages, compactPager).map((item, idx) =>
-                item === "…" ? (
-                  <span
-                    key={`ellipsis-${idx}`}
-                    className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-[13px] text-ink-300 select-none"
-                  >
-                    …
-                  </span>
-                ) : (
-                  <button
-                    key={item}
-                    onClick={() => { scrollToGridRef.current = true; setPage(item); }}
-                    className={cn(
-                      "w-9 h-9 sm:w-10 sm:h-10 rounded-btn text-[13px] tnum border transition-colors",
-                      item === page
-                        ? "bg-ink-900 border-ink-900 text-bone"
-                        : "border-ink-200 text-ink-500 hover:border-ink-900 hover:text-ink-900"
-                    )}
-                  >
-                    {item}
-                  </button>
-                )
-              )}
-
-              <button
-                onClick={() => { scrollToGridRef.current = true; setPage((p: number) => Math.min(totalPages, p + 1)); }}
-                disabled={page === totalPages}
-                aria-label="Página siguiente"
-                className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-btn border border-ink-200 text-ink-500
-                           hover:border-ink-900 hover:text-ink-900 transition-colors
-                           disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:border-ink-200"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-
-            <p className="sm:hidden type-eyebrow text-ink-400">
-              Página {page} / {totalPages}
+        {/* ── Ver más ──────────────────────────────────────────────── */}
+        {!isLoading && filtered.length > PAGE_SIZE && (
+          <div className="flex flex-col items-center gap-4 mt-16">
+            <p className="text-[12.5px] text-ink-500 tnum">
+              Viendo {shownCount} de {filtered.length} piezas
             </p>
+            <div className="w-48 h-px bg-ink-200 overflow-hidden" aria-hidden="true">
+              <div className="h-full bg-ink-900 transition-[width] duration-500 ease-drop" style={{ width: `${(shownCount / filtered.length) * 100}%` }} />
+            </div>
+            {shownCount < filtered.length && (
+              <button
+                onClick={() => setPage((p: number) => p + 1)}
+                className="btn-outline h-12 px-8"
+              >
+                Ver más piezas
+              </button>
+            )}
           </div>
         )}
 

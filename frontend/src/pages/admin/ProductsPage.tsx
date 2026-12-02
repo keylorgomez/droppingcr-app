@@ -1,11 +1,12 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, PackagePlus, Pencil, Search, X, RotateCw } from "lucide-react";
+import { Package, PackagePlus, Pencil, Search, X, RotateCw, ShoppingBag, Copy } from "lucide-react";
+import SaleModal from "../../components/products/SaleModal";
 import Header from "../../components/ui/Header";
 import { useToast } from "../../components/ui/Toast";
 import {
-  getAdminProducts, updateProductsQuick, applyFinalPrice, discountForFinalPrice, restoreProduct,
+  getAdminProducts, getProductById, updateProductsQuick, applyFinalPrice, discountForFinalPrice, restoreProduct,
   type AdminProductRow, type ProductQuickPatch,
 } from "../../services/productService";
 import { QUERY_KEYS } from "../../constants/queryKeys";
@@ -133,13 +134,25 @@ function TableSkeleton() {
   );
 }
 
+interface ProductsPageState {
+  /** Llegar desde el Panel con un grupo ya elegido (p. ej. las piezas quietas). */
+  onlyIds?: string[];
+  onlyLabel?: string;
+}
+
 export default function ProductsPage() {
+  const location = useLocation();
+  const incoming = (location.state ?? null) as ProductsPageState | null;
+  const [onlyIds, setOnlyIds] = useState<Set<string> | null>(() => (incoming?.onlyIds?.length ? new Set(incoming.onlyIds) : null));
+  const onlyLabel = incoming?.onlyLabel ?? "Selección";
   const [search, setSearch]             = useState("");
   const [status, setStatus]             = useState<StatusFilter>("todos");
   const [category, setCategory]         = useState("");
-  const [selected, setSelected]         = useState<Set<string>>(new Set());
+  // Si viene un grupo desde el Panel, llega ya seleccionado para rebajarlo.
+  const [selected, setSelected]         = useState<Set<string>>(() => new Set(incoming?.onlyIds ?? []));
   const [bulkDiscount, setBulkDiscount] = useState("");
   const [bulkFinal, setBulkFinal]       = useState("");
+  const [sellingId, setSellingId]       = useState<string | null>(null);
 
   const navigate      = useNavigate();
   const queryClient   = useQueryClient();
@@ -148,6 +161,14 @@ export default function ProductsPage() {
   const { data: products = [], isLoading, isError } = useQuery({
     queryKey: QUERY_KEYS.ADMIN_PRODUCTS,
     queryFn:  getAdminProducts,
+  });
+
+  // La venta necesita las variantes con stock en vivo: se piden al abrirla.
+  const { data: sellingProduct, isFetching: loadingSale } = useQuery({
+    queryKey: QUERY_KEYS.PRODUCT(sellingId ?? ""),
+    queryFn:  () => getProductById(sellingId!),
+    enabled:  !!sellingId,
+    staleTime: 0,
   });
 
   function invalidate() {
@@ -224,11 +245,12 @@ export default function ProductsPage() {
   const visible = useMemo(() => {
     const statusTest = STATUS_FILTERS.find((f) => f.key === status)!.test;
     return products.filter((p) =>
+      (!onlyIds || onlyIds.has(p.id)) &&
       statusTest(p) &&
       (!category || p.categories.some((c) => c.slug === category)) &&
       (!search.trim() || matchesSearch(p.name, search))
     );
-  }, [products, status, category, search]);
+  }, [products, status, category, search, onlyIds]);
 
   const selectedRows   = visible.filter((p) => selected.has(p.id));
   const allSelected    = visible.length > 0 && selectedRows.length === visible.length;
@@ -334,6 +356,18 @@ export default function ProductsPage() {
             </select>
           </div>
 
+          {onlyIds && (
+            <div className="flex items-center gap-2 text-[13px] text-ink-900">
+              <span className="rounded-btn bg-ink-900 text-bone px-3 h-8 inline-flex items-center gap-2">
+                {onlyLabel} · {onlyIds.size}
+                <button onClick={() => { setOnlyIds(null); setSelected(new Set()); }} aria-label="Ver todos los productos">
+                  <X size={14} strokeWidth={2} />
+                </button>
+              </span>
+              <span className="text-ink-500">Ya están seleccionadas: elegí el descuento abajo.</span>
+            </div>
+          )}
+
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
             {STATUS_FILTERS.map((f) => (
               <button
@@ -361,7 +395,7 @@ export default function ProductsPage() {
           <p className="text-sm text-ink-500 py-16 text-center">{T.empty}</p>
         ) : (
           <div className="rounded-card border border-ink-200 bg-white overflow-hidden">
-            <div className="hidden lg:grid grid-cols-[36px_48px_minmax(0,1fr)_90px_120px_90px_110px_130px_70px_44px] gap-3 items-center
+            <div className="hidden lg:grid grid-cols-[36px_48px_minmax(0,1fr)_90px_120px_90px_110px_130px_70px_120px] gap-3 items-center
                             px-4 h-10 border-b border-ink-200 text-[11px] uppercase tracking-wide text-ink-500">
               <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Seleccionar todos" className="accent-ink-900" />
               <span />
@@ -385,7 +419,7 @@ export default function ProductsPage() {
                   <li
                     key={p.id}
                     className={cn(
-                      "grid grid-cols-[28px_48px_minmax(0,1fr)] lg:grid-cols-[36px_48px_minmax(0,1fr)_90px_120px_90px_110px_130px_70px_44px]",
+                      "grid grid-cols-[28px_48px_minmax(0,1fr)] lg:grid-cols-[36px_48px_minmax(0,1fr)_90px_120px_90px_110px_130px_70px_120px]",
                       "gap-x-3 gap-y-2 items-center px-4 py-3",
                       isPicked && "bg-ink-50"
                     )}
@@ -477,13 +511,35 @@ export default function ProductsPage() {
                           />
                         )}
 
-                        <button
-                          onClick={() => navigate(`/admin/products/${p.id}/edit`)}
-                          aria-label={`Editar ${p.name}`}
-                          className="w-9 h-9 rounded-btn flex items-center justify-center text-ink-500 hover:text-ink-900 hover:bg-ink-50"
-                        >
-                          <Pencil size={15} strokeWidth={2} />
-                        </button>
+                        <div className="flex items-center">
+                          {p.total_stock > 0 && !p.is_archived && (
+                            <button
+                              onClick={() => setSellingId(p.id)}
+                              disabled={loadingSale && sellingId === p.id}
+                              aria-label={`Vender ${p.name}`}
+                              title="Registrar venta"
+                              className="w-9 h-9 rounded-btn flex items-center justify-center text-ink-500 hover:text-ink-900 hover:bg-ink-50 disabled:opacity-50"
+                            >
+                              <ShoppingBag size={15} strokeWidth={2} />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => navigate(`/admin/products/new?from=${p.id}`)}
+                            aria-label={`Duplicar ${p.name}`}
+                            title="Duplicar"
+                            className="w-9 h-9 rounded-btn flex items-center justify-center text-ink-500 hover:text-ink-900 hover:bg-ink-50"
+                          >
+                            <Copy size={15} strokeWidth={2} />
+                          </button>
+                          <button
+                            onClick={() => navigate(`/admin/products/${p.id}/edit`)}
+                            aria-label={`Editar ${p.name}`}
+                            title="Editar"
+                            className="w-9 h-9 rounded-btn flex items-center justify-center text-ink-500 hover:text-ink-900 hover:bg-ink-50"
+                          >
+                            <Pencil size={15} strokeWidth={2} />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </li>
@@ -493,6 +549,21 @@ export default function ProductsPage() {
           </div>
         )}
       </main>
+
+      {sellingId && sellingProduct && sellingProduct.id === sellingId && (
+        <SaleModal
+          productId={sellingProduct.id}
+          priceSale={sellingProduct.price_sale}
+          pricePurchase={sellingProduct.price_purchase}
+          discountPercentage={sellingProduct.discount_percentage ?? 0}
+          variants={sellingProduct.variants}
+          onClose={() => setSellingId(null)}
+          onSuccess={() => {
+            setSellingId(null);
+            invalidate();
+          }}
+        />
+      )}
 
       {/* ── Acciones masivas ──────────────────────────────────────── */}
       {selectedRows.length > 0 && (

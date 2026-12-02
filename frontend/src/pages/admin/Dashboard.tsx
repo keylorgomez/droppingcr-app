@@ -107,7 +107,9 @@ const PERIODS: Period[] = ["month", "last_month", "30d", "year", "all"];
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [period, setPeriod] = useState<Period>("month");
+  // Los primeros días del mes "Este mes" está casi en cero y el Top 5 y la
+  // gráfica salen vacíos: ahí arranca en los últimos 30 días.
+  const [period, setPeriod] = useState<Period>(() => (new Date().getDate() <= 3 ? "30d" : "month"));
 
   useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, []);
 
@@ -429,9 +431,18 @@ export default function Dashboard() {
         {/* ── Piezas quietas: plata parada en bodega ───────────────── */}
         {stale.length > 0 && (
           <ChartCard title={`Sin venderse en más de 60 días — ${stale.length} ${stale.length === 1 ? "pieza" : "piezas"} · ${fmtFull(staleCost)} a costo`}>
-            <p className="text-[11px] text-ink-400 -mt-3 mb-3">
-              Candidatas a rebaja. Si se repite una marca o categoría, no volver a comprarla igual.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 -mt-3 mb-3">
+              <p className="text-[11px] text-ink-400">
+                Candidatas a rebaja. Si se repite una marca o categoría, no volver a comprarla igual.
+              </p>
+              <Link
+                to="/admin/products"
+                state={{ onlyIds: stale.map((p) => p.product_id), onlyLabel: "Sin venderse +60 días" }}
+                className="shrink-0 h-8 px-3 rounded-btn bg-ink-900 text-bone text-[12px] font-medium flex items-center"
+              >
+                Rebajar estas {stale.length}
+              </Link>
+            </div>
             <div className="flex flex-col divide-y divide-ink-50">
               {stale.slice(0, 10).map((p) => (
                 <Link

@@ -9,6 +9,7 @@ export const QUERY_KEYS = {
   CATEGORIES_ADMIN:        ["categories-admin"]            as const,
   PRODUCTS_WITH_VARIANTS:  ["products-admin"]              as const,
   ADMIN_PRODUCTS:          ["admin-products-table"]        as const,
+  DELIVERED_COUNT:         ["delivered-count"]             as const,
   /** Prefijo de todas las fichas: invalida cualquier PRODUCT(idOrSlug). */
   PRODUCT_ALL:             ["product"]                     as const,
 

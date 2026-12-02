@@ -508,6 +508,14 @@ formato del código rompe pedidos ya enviados** (igual que `PARAM` del catálogo
 (solo contacto: el costo de envío no cambia). La lista abre en "Por enviar" y cada fila
 tiene Guía, "Enviado + avisar" y Entregado; la búsqueda mira todas las pestañas.
 
+**Catálogo: "Ver más" de a 24**
+`page` en `CatalogPage` es cuántos bloques de 24 hay cargados, no una página: así
+`catalog_state` no cambió de forma y volver de un producto repone los mismos bloques y
+el scroll. Los chips de equipo (`FOOTBALL_TEAMS`) solo escriben en el buscador.
+
+**`public_delivered_count()` es la única función ejecutable por `anon` a propósito**:
+devuelve solo un número para la prueba social del inicio, ningún dato de cliente.
+
 **Badge "NUEVO"**
 - Se activa con el check al publicar y **expira solo a los 30 días** (`NEW_BADGE_DAYS`),
   leyendo `new_since`. No hay cron: el cálculo es en el cliente

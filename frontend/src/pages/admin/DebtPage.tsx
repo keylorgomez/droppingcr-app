@@ -36,13 +36,22 @@ function ageBucket(days: number): Exclude<Age, "all"> {
   return days <= 15 ? "0-15" : days <= 30 ? "16-30" : "30+";
 }
 
-function waLink(phone: string | null, name: string | null, remaining: number): string {
+/**
+ * El tono sube con la antigüedad: un primer recordatorio amable, uno más
+ * directo a las dos semanas y uno que pide fecha pasado el mes. Así no hay que
+ * redactarlo cada vez según cuánto lleva la deuda.
+ */
+function waLink(phone: string | null, name: string | null, remaining: number, days = 0): string {
   const p = formatPhone(phone) ?? "";
-  const msg = encodeURIComponent(
-    `Hola${name ? ` ${name}` : ""}! 👋 Te recordamos que tenés un saldo pendiente de ${fmt(remaining)} en Dropping CR.\n\n` +
-    `Podés pagar por SINPE Móvil al ${SINPE_MOVIL.phone} (${SINPE_MOVIL.holder}). ¡Gracias! 🙌`
-  );
-  return `https://wa.me/${p}?text=${msg}`;
+  const hi = `Hola${name ? ` ${name.split(" ")[0]}` : ""}! 👋`;
+  const pay = `Podés pagar por SINPE Móvil al ${SINPE_MOVIL.phone} (${SINPE_MOVIL.holder}).`;
+  const text =
+    days > 30
+      ? `${hi} Te escribimos de Dropping CR por el saldo pendiente de ${fmt(remaining)}, que ya tiene más de un mes.\n\n${pay}\n\n¿Nos confirmás para qué fecha lo podés cancelar? Si preferís hacerlo en abonos, también se puede. ¡Gracias!`
+      : days > 15
+        ? `${hi} Te recordamos que tenés un saldo pendiente de ${fmt(remaining)} en Dropping CR.\n\n${pay} Si ya lo pagaste, mandanos el comprobante y lo actualizamos. ¡Gracias! 🙌`
+        : `${hi} Te recordamos que tenés un saldo pendiente de ${fmt(remaining)} en Dropping CR.\n\n${pay} ¡Gracias! 🙌`;
+  return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
 }
 
 function timeAgo(iso: string): string {
@@ -241,7 +250,7 @@ function ClientCard({ client }: { client: ClientDebt }) {
         </div>
         {client.guest_phone && (
           <a
-            href={waLink(client.guest_phone, client.guest_name, client.remaining)}
+            href={waLink(client.guest_phone, client.guest_name, client.remaining, oldestDebtDays(client))}
             target="_blank"
             rel="noopener noreferrer"
             className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0a0a0a]

@@ -27,7 +27,7 @@ import CopyButton from "../../components/ui/CopyButton";
 import WhatsAppIcon from "../../components/ui/WhatsAppIcon";
 import { useToast } from "../../components/ui/Toast";
 import { phoneForCopy } from "../../lib/clipboard";
-import { preloadLabelPdf, printLabel } from "../../lib/printLabel";
+import { preloadLabelPdf, printLabel, printLabels } from "../../lib/printLabel";
 import { labelForOrder, labelForSale, shippedWhatsAppUrl } from "../../lib/orderShipping";
 import { decodeCartLink, CART_LINK_PARAM, type CartLink } from "../../lib/cartLink";
 import { cn } from "../../lib/utils";
@@ -483,6 +483,16 @@ export default function OrdersPage() {
     id === "cancelled" ? counts.cancelled : 0;
 
 
+  // Guías del día: todo lo que está por enviar por mensajero o Correos.
+  const toShip = useMemo(
+    () => filtered.filter((item): item is Extract<UnifiedItem, { kind: "sale" | "order" }> =>
+      item.kind !== "external" &&
+      PENDING_STATUSES.includes(item.data.delivery_status) &&
+      item.data.shipping_method !== "personal_grecia"
+    ),
+    [filtered]
+  );
+
   // Se dibujan de a 20: con cientos de filas el celular se trababa.
   const paged = usePaged(filtered, filtered);
   return (
@@ -578,6 +588,17 @@ export default function OrdersPage() {
             </button>
           )}
         </div>
+
+        {activeTab === "pending" && !search && toShip.length > 1 && (
+          <button
+            type="button"
+            onClick={() => printLabels(toShip.map((item) => item.kind === "order" ? labelForOrder(item.data) : labelForSale(item.data)))}
+            className="w-full mb-4 flex items-center justify-center gap-2 h-11 rounded-btn border border-ink-900 text-[13px] font-medium text-ink-900 hover:bg-ink-900 hover:text-bone transition-colors"
+          >
+            <Printer size={15} strokeWidth={2} />
+            Imprimir las {toShip.length} guías de envío
+          </button>
+        )}
 
         {/* Error */}
         {isError && (

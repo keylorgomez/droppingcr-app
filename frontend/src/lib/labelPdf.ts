@@ -47,10 +47,16 @@ function formatLabelPhone(raw: string): string {
   return local.length === 8 ? `+506 ${local.slice(0, 4)}-${local.slice(4)}` : raw;
 }
 
-function render(data: LabelData, s: number): { doc: jsPDF; endY: number } {
+function newDoc(): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: [PAGE_W, PAGE_H], orientation: "portrait" });
   doc.addFileToVFS(`${AMOUNT_FONT_NAME}.ttf`, AMOUNT_FONT_BASE64);
   doc.addFont(`${AMOUNT_FONT_NAME}.ttf`, AMOUNT_FONT_NAME, "bold");
+  return doc;
+}
+
+/** Dibuja la etiqueta en la página actual de `target` (o en un documento nuevo). */
+function render(data: LabelData, s: number, target?: jsPDF): { doc: jsPDF; endY: number } {
+  const doc = target ?? newDoc();
   doc.setTextColor(0, 0, 0);
   doc.setDrawColor(0, 0, 0);
 
@@ -222,13 +228,28 @@ function render(data: LabelData, s: number): { doc: jsPDF; endY: number } {
   return { doc, endY: y };
 }
 
-export function buildLabelPdf(data: LabelData): Blob {
+/** La escala más grande con la que la etiqueta cabe sobre el pie. */
+function fittingScale(data: LabelData): number {
   for (const scale of SCALES) {
-    const { doc, endY } = render(data, scale);
-    if (endY <= FOOTER_TOP - 2 || scale === SCALES[SCALES.length - 1]) {
-      doc.setProperties({ title: "Etiqueta · Dropping CR" });
-      return doc.output("blob");
-    }
+    const { endY } = render(data, scale);
+    if (endY <= FOOTER_TOP - 2) return scale;
   }
-  throw new Error("unreachable");
+  return SCALES[SCALES.length - 1];
+}
+
+export function buildLabelPdf(data: LabelData): Blob {
+  const { doc } = render(data, fittingScale(data));
+  doc.setProperties({ title: "Etiqueta · Dropping CR" });
+  return doc.output("blob");
+}
+
+/** Varias etiquetas en un solo PDF, una por página: las guías del día de una vez. */
+export function buildLabelsPdf(labels: LabelData[]): Blob {
+  const doc = newDoc();
+  labels.forEach((data, index) => {
+    if (index > 0) doc.addPage([PAGE_W, PAGE_H], "portrait");
+    render(data, fittingScale(data), doc);
+  });
+  doc.setProperties({ title: `Etiquetas (${labels.length}) · Dropping CR` });
+  return doc.output("blob");
 }

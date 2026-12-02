@@ -418,6 +418,11 @@ function ProductContent({ product }: { product: ProductDetail }) {
     `Hola! Me interesa ${product.name}${selectedSize ? ` en talla ${selectedSize}` : ""} (${colones(finalPrice)}). ${window.location.href}`
   )}`;
 
+  const soldOutSizes = sizes.filter((size) => stockBySize[size] === 0);
+  const restockUrl = `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(
+    `Hola! Avisame si vuelve ${product.name} en talla ${soldOutSizes.length === 1 ? soldOutSizes[0] : `(${soldOutSizes.join(" / ")})`}. ${window.location.href}`
+  )}`;
+
   const whatsappQuoteUrl = `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(
     `Hola! Quiero cotizar un pedido del producto: ${product.name} (${window.location.href}) — está agotado, ¿pueden hacerlo por encargo?`
   )}`;
@@ -609,7 +614,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
           </ul>
 
           {product.description && (
-            <p className="text-[13.5px] leading-relaxed text-ink-500 mt-7 max-w-prose">
+            <p className="text-[13.5px] leading-relaxed text-ink-600 mt-7 max-w-prose whitespace-pre-line">
               {product.description}
             </p>
           )}
@@ -671,6 +676,20 @@ function ProductContent({ product }: { product: ProductDetail }) {
                   );
                 })}
               </div>
+
+              {/* Demanda que antes se perdía: quien no encuentra su talla avisa y
+                  de paso le dice a la tienda qué conviene volver a comprar. */}
+              {soldOutSizes.length > 0 && (
+                <a
+                  href={restockUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 mt-3 text-[12.5px] text-ink-600 underline underline-offset-2 hover:text-ink-900"
+                >
+                  <WhatsAppIcon size={13} />
+                  ¿Tu talla está agotada? Avisame si vuelve
+                </a>
+              )}
 
               {selectedSize && lowStock > 0 && lowStock <= 2 && (
                 <p className="type-eyebrow text-ink-500 mt-3">

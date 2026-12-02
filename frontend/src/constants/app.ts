@@ -60,3 +60,24 @@ export const CATEGORY_IMAGES: Record<string, string> = {
   tenis:     "/categorias/tenis.jpg",
   futbol:    "/categorias/futbol.jpg",
 };
+
+// ── Accesos por equipo (catálogo) ──────────────────────────────────────────
+// Mucha gente llega buscando "la del Barça". Cada chip escribe `q` en el
+// buscador, que ya exige todas las palabras por substring: "barc" encuentra
+// "Barca" y "Barcelona". Solo se muestran los que tienen piezas en la vista.
+export const FOOTBALL_TEAMS = [
+  { label: "Barça",         q: "barc"     },
+  { label: "Real Madrid",   q: "madrid"   },
+  { label: "Bayern",        q: "bayern"   },
+  { label: "PSG",           q: "psg"      },
+  { label: "Inter Miami",   q: "miami"    },
+  { label: "Man. United",   q: "united"   },
+  { label: "Liverpool",     q: "liverpool"},
+  { label: "Brasil",        q: "brasil"   },
+  { label: "Argentina",     q: "argentina"},
+  { label: "Portugal",      q: "portugal" },
+  { label: "Francia",       q: "francia"  },
+  { label: "España",        q: "espana"   },
+  { label: "Alemania",      q: "alemania" },
+  { label: "Costa Rica",    q: "costa rica"},
+] as const;

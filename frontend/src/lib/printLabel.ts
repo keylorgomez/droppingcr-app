@@ -77,7 +77,23 @@ export async function printLabel(data: LabelData): Promise<void> {
 
   const { buildLabelPdf } = await preloadLabelPdf();
   const file = new File([buildLabelPdf(data)], fileNameFor(data), { type: "application/pdf" });
+  await deliver(file, share, tab);
+}
 
+/** Varias guías en un PDF de varias páginas (una etiqueta 4"×6" por página). */
+export async function printLabels(labels: LabelData[]): Promise<void> {
+  if (!labels.length) return;
+  if (labels.length === 1) return printLabel(labels[0]);
+  const share = canShareToApp();
+  const tab = share ? null : window.open("", "_blank");
+
+  const { buildLabelsPdf } = await preloadLabelPdf();
+  const stamp = new Date().toLocaleDateString("es-CR").replace(/\//g, "-");
+  const file = new File([buildLabelsPdf(labels)], `Guias-${labels.length}-${stamp}.pdf`, { type: "application/pdf" });
+  await deliver(file, share, tab);
+}
+
+async function deliver(file: File, share: boolean, tab: Window | null): Promise<void> {
   if (share) {
     try {
       await navigator.share({ files: [file], title: file.name });

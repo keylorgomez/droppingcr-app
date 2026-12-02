@@ -23,6 +23,8 @@ import DeleteConfirmModal      from "../../components/products/DeleteConfirmModa
 import InstagramPublishModal   from "../../components/products/InstagramPublishModal";
 import { buildInstagramCaption } from "../../services/instagramService";
 import { QUERY_KEYS } from "../../constants/queryKeys";
+import { descriptionTemplate } from "../../lib/productCopy";
+import { NEW_BADGE_DAYS } from "../../constants/domain";
 
 // ── Shared styles ──────────────────────────────────────────────────────────
 
@@ -451,10 +453,19 @@ export default function EditProductPage() {
               <label className="text-xs font-medium text-ink-500 uppercase tracking-wider">
                 Descripción
               </label>
+              {!description.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setDescription(descriptionTemplate({ isFootball, sizes: variants.map((v) => v.size) }))}
+                  className="self-start text-[12px] text-ink-900 underline underline-offset-2"
+                >
+                  Usar plantilla (temporada, material, medidas, estado)
+                </button>
+              )}
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                rows={3}
+                rows={6}
                 placeholder="Descripción del producto…"
                 className={cn(inputCls, "resize-none")}
               />
@@ -563,7 +574,7 @@ export default function EditProductPage() {
 
             <Toggle
               label="Marcar como Nuevo"
-              description='Muestra el badge verde "NUEVO" en el card (se quita solo a los 15 días)'
+              description={`Muestra el badge "NUEVO" en la tarjeta (se quita solo a los ${NEW_BADGE_DAYS} días)`}
               checked={isNew}
               onChange={(value) => {
                 setIsNew(value);

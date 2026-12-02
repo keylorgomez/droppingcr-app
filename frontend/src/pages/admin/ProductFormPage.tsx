@@ -5,7 +5,7 @@ import SizeQuickAdd from "../../components/products/SizeQuickAdd";
 import { duplicateSizes, normalizeSizeInput, productSizeKind, type ProductSizeKind } from "../../lib/sizes";
 import { fitFromName, FOOTBALL_CATEGORY_SLUG, type FitType } from "../../lib/fitType";
 import MoneyInput from "../../components/ui/MoneyInput";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, Plus, Trash2, Loader2, Tag,
@@ -23,6 +23,8 @@ import { QUERY_KEYS } from "../../constants/queryKeys";
 import Header from "../../components/ui/Header";
 import { cn } from "../../lib/utils";
 import { discountedPrice } from "../../lib/formatters";
+import { descriptionTemplate } from "../../lib/productCopy";
+import { NEW_BADGE_DAYS } from "../../constants/domain";
 
 // ── Slug helper ────────────────────────────────────────────────────────────
 
@@ -203,6 +205,9 @@ function VariantsSection({
 export default function ProductFormPage() {
   const { id }       = useParams<{ id?: string }>();
   const isEdit       = Boolean(id);
+  // Duplicar: /admin/products/new?from=<id> arranca con los datos de otra pieza.
+  const [searchParams] = useSearchParams();
+  const sourceId     = !isEdit ? searchParams.get("from") : null;
   const navigate     = useNavigate();
   const { showToast } = useToast();
   const { user, isLoading: authLoading } = useAuth();
@@ -223,6 +228,12 @@ export default function ProductFormPage() {
     queryKey: QUERY_KEYS.PRODUCT(id!),
     queryFn:  () => getProductById(id!),
     enabled:  isEdit,
+  });
+
+  const { data: sourceProduct, isLoading: sourceLoading } = useQuery({
+    queryKey: QUERY_KEYS.PRODUCT(sourceId ?? ""),
+    queryFn:  () => getProductById(sourceId!),
+    enabled:  !!sourceId,
   });
 
   // ── Form state ─────────────────────────────────────────────────────────
@@ -268,6 +279,26 @@ export default function ProductFormPage() {
       _key: newKey(), image_url: img.image_url, is_primary: img.is_primary,
     })));
   }, [existingProduct]);
+
+  // ── Duplicar ───────────────────────────────────────────────────────────
+  // Copia lo que se repite entre camisetas del mismo modelo (precios,
+  // categorías, versión, descripción, tallas). Las fotos no: son de la otra
+  // pieza. El nombre queda para cambiar y el slug se rehace solo.
+  useEffect(() => {
+    if (!sourceProduct) return;
+    const p = sourceProduct;
+    setName(p.name);
+    setSlug(slugify(p.name));
+    setSlugTouched(false);
+    setDescription(p.description ?? "");
+    setPricePurchase(String(p.price_purchase));
+    setPriceSale(String(p.price_sale));
+    setDiscount(String(p.discount_percentage));
+    setCategoryIds(p.categories.map((c) => c.id));
+    setFitType(p.fit_type ?? null);
+    setFitTouched(true);
+    setVariants(p.variants.map((v) => ({ _key: newKey(), size: v.size, stock: "1" })));
+  }, [sourceProduct]);
 
   // ── Versión (Player / Fan / Retro), solo en fútbol ─────────────────────
   const isFootball = categories.some(
@@ -344,11 +375,12 @@ export default function ProductFormPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCTS });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCTS_WITH_VARIANTS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ADMIN_PRODUCTS });
       showToast(
         isEdit ? "Producto actualizado." : "Producto creado exitosamente.",
         "success"
       );
-      navigate("/");
+      navigate("/admin/products");
     },
     onError: (err: Error) => {
       showToast(err.message, "error");
@@ -387,7 +419,7 @@ export default function ProductFormPage() {
   }
 
   // ── Loading / access guard ─────────────────────────────────────────────
-  const pageLoading = authLoading || catsLoading || (isEdit && productLoading);
+  const pageLoading = authLoading || catsLoading || (isEdit && productLoading) || (!!sourceId && sourceLoading);
 
   if (pageLoading) {
     return (
@@ -412,7 +444,7 @@ export default function ProductFormPage() {
 
         {/* Back + title */}
         <button
-          onClick={() => navigate("/")}
+          onClick={() => navigate("/admin/products")}
           className="flex items-center gap-1.5 text-xs text-ink-400
                      hover:text-brand-primary transition-colors mb-6 -ml-0.5"
         >
@@ -421,10 +453,14 @@ export default function ProductFormPage() {
         </button>
 
         <h1 className="font-semibold text-xl text-brand-dark mb-1">
-          {isEdit ? "Editar producto" : "Nuevo producto"}
+          {isEdit ? "Editar producto" : sourceId ? "Duplicar producto" : "Nuevo producto"}
         </h1>
         <p className="text-xs text-ink-400 mb-8">
-          {isEdit ? "Modifica la información del producto." : "Completa los datos para agregar un producto al catálogo."}
+          {isEdit
+            ? "Modifica la información del producto."
+            : sourceId
+              ? "Copiamos precios, categorías, versión, descripción y tallas (1 de cada una). Cambiá el nombre, el stock y subí las fotos."
+              : "Completa los datos para agregar un producto al catálogo."}
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
@@ -455,10 +491,19 @@ export default function ProductFormPage() {
             </Field>
 
             <Field label="Descripción">
+              {!description.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setDescription(descriptionTemplate({ isFootball, sizes: variants.map((v) => v.size) }))}
+                  className="self-start text-[12px] text-ink-900 underline underline-offset-2 mb-1"
+                >
+                  Usar plantilla (temporada, material, medidas, estado)
+                </button>
+              )}
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                rows={3}
+                rows={6}
                 placeholder="Describe el producto, materiales, fit, etc."
                 className={cn(inputCls(), "resize-none")}
               />
@@ -489,7 +534,7 @@ export default function ProductFormPage() {
             <div className="flex items-center justify-between rounded-xl border border-ink-200 px-4 py-3">
               <div>
                 <p className="text-sm text-brand-dark">Marcar como Nuevo</p>
-                <p className="text-[11px] text-ink-400">Muestra el badge verde "NUEVO" en el card (se quita solo a los 15 días)</p>
+                <p className="text-[11px] text-ink-400">Muestra el badge "NUEVO" en la tarjeta (se quita solo a los {NEW_BADGE_DAYS} días)</p>
               </div>
               <button
                 type="button"
@@ -697,7 +742,7 @@ export default function ProductFormPage() {
           <div className="flex gap-3 pt-2">
             <button
               type="button"
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/admin/products")}
               className="flex-1 py-3 rounded-xl border border-ink-200 text-sm
                          text-ink-500 hover:border-ink-300 hover:text-brand-dark transition-colors"
             >
