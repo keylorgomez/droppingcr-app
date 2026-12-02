@@ -61,6 +61,8 @@ export interface CatalogProduct {
   is_featured: boolean;
   fit_type: FitType | null;
   is_sold_out: boolean;
+  /** Queda una sola unidad en total: la tarjeta lo dice. */
+  is_last_piece: boolean;
   /** Archivado (tenía ventas y se eliminó). Solo lo ve el admin. */
   is_archived: boolean;
   /** Agotado hace más de STALE_SOLD_OUT_DAYS. Solo lo ve el admin. */
@@ -87,6 +89,15 @@ export function catalogSortRank(product: CatalogProduct): number {
   if (product.is_new)                  return 0;
   if (product.discount_percentage > 0) return 1;
   return 2;
+}
+
+/**
+ * Lo que cuenta como oferta para la página de Descuentos y sus accesos: con
+ * descuento **y** con stock. Una agotada rebajada es una oferta que no se puede
+ * comprar, y quien entra a buscar ofertas solo encontraba frustración.
+ */
+export function isBuyableDeal(product: CatalogProduct): boolean {
+  return product.discount_percentage > 0 && !product.is_sold_out;
 }
 
 export interface ProductInput {
@@ -230,6 +241,7 @@ export async function getProducts(includeHidden = false): Promise<CatalogProduct
       // La versión solo aplica a fútbol.
       fit_type:            productCategories.some((cat) => cat.slug === "futbol") ? p.fit_type ?? null : null,
       is_sold_out:         totalStock === 0,
+      is_last_piece:       totalStock === 1,
       is_reserved:         totalStock === 0 && anyReserved,
       is_archived:         isArchived,
       is_stale:            isStale,
@@ -581,4 +593,135 @@ export async function updateProduct(id: string, input: ProductInput): Promise<vo
       .insert(input.variants.map((v) => ({ ...v, product_id: id })));
     if (error) throw new Error(error.message);
   }
+}
+
+// ── Tabla de productos del admin ───────────────────────────────────────────
+
+export interface AdminProductRow {
+  id: string;
+  name: string;
+  slug: string;
+  price_sale: number;
+  price_purchase: number;
+  discount_percentage: number;
+  is_active: boolean;
+  /** El check de "Nuevo" (puede estar puesto pero ya vencido). */
+  is_new: boolean;
+  /** Hasta cuándo se muestra el badge; null si no está activo. */
+  new_until: string | null;
+  is_archived: boolean;
+  image_url: string;
+  categories: { name: string; slug: string }[];
+  total_stock: number;
+  is_reserved: boolean;
+  created_at: string;
+}
+
+interface RawAdminProductRow {
+  id: string;
+  name: string;
+  slug: string;
+  price_sale: number;
+  price_purchase: number | null;
+  discount_percentage: number | null;
+  is_active: boolean | null;
+  is_new: boolean | null;
+  new_since: string | null;
+  archived_at: string | null;
+  created_at: string;
+  product_images: RawImageRow[];
+  product_variants: Array<{ stock: number; is_reserved: boolean }>;
+  product_categories: Array<{ categories: { name: string; slug: string } | null }>;
+}
+
+/** Todo el inventario, oculto y archivado incluido: es la única vista donde se edita lo que no sale en la tienda. */
+export async function getAdminProducts(): Promise<AdminProductRow[]> {
+  const { data, error } = await supabase
+    .from("products")
+    .select(`
+      id, name, slug, price_sale, price_purchase, discount_percentage, is_active, is_new, new_since,
+      archived_at, created_at,
+      product_images ( image_url, is_primary, display_order ),
+      product_variants ( stock, is_reserved ),
+      product_categories ( categories ( name, slug ) )
+    `)
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+
+  const badgeMs = NEW_BADGE_DAYS * 24 * 60 * 60 * 1000;
+  return (data as unknown as RawAdminProductRow[]).map((p) => {
+    const images = [...(p.product_images ?? [])].sort((imgA, imgB) => {
+      if (imgA.is_primary !== imgB.is_primary) return imgA.is_primary ? -1 : 1;
+      return imgA.display_order - imgB.display_order;
+    });
+    const totalStock = (p.product_variants ?? []).reduce((sum, v) => sum + v.stock, 0);
+    const newUntil = p.is_new && p.new_since
+      ? new Date(new Date(p.new_since).getTime() + badgeMs).toISOString()
+      : null;
+    return {
+      id:                  p.id,
+      name:                p.name,
+      slug:                p.slug,
+      price_sale:          p.price_sale,
+      price_purchase:      p.price_purchase ?? 0,
+      discount_percentage: p.discount_percentage ?? 0,
+      is_active:           p.is_active ?? true,
+      is_new:              p.is_new ?? false,
+      new_until:           newUntil,
+      is_archived:         p.archived_at !== null,
+      image_url:           images[0]?.image_url ?? "",
+      categories:          (p.product_categories ?? [])
+        .map((pc) => pc.categories)
+        .filter((cat): cat is { name: string; slug: string } => cat !== null),
+      total_stock:         totalStock,
+      is_reserved:         totalStock === 0 && (p.product_variants ?? []).some((v) => v.is_reserved),
+      created_at:          p.created_at,
+    };
+  });
+}
+
+export interface ProductQuickPatch {
+  price_sale?: number;
+  discount_percentage?: number;
+  is_active?: boolean;
+  /** true enciende el badge desde hoy (también sirve para renovarlo). */
+  is_new?: boolean;
+}
+
+/** Edición rápida de uno o varios productos sin pasar por el formulario completo. */
+export async function updateProductsQuick(ids: string[], patch: ProductQuickPatch): Promise<void> {
+  if (!ids.length) return;
+  const update: Record<string, unknown> = { ...patch };
+  if (patch.is_new === true) update.new_since = new Date().toISOString();
+  const { error } = await supabase.from("products").update(update).in("id", ids);
+  if (error) throw new Error(error.message);
+}
+
+/** Porcentaje entero que deja el precio de lista lo más cerca posible del precio final pedido. */
+export function discountForFinalPrice(priceSale: number, finalPrice: number): number {
+  if (priceSale <= 0 || finalPrice >= priceSale) return 0;
+  return Math.min(99, Math.max(0, Math.round((1 - finalPrice / priceSale) * 100)));
+}
+
+/**
+ * "Dejar en ₡10,000": calcula el % de cada pieza a partir de su precio de
+ * lista. Las que ya cuestan eso o menos se saltan en vez de subirles el precio.
+ * Devuelve cuántas se saltaron.
+ */
+export async function applyFinalPrice(
+  items: { id: string; price_sale: number }[],
+  finalPrice: number
+): Promise<number> {
+  const byDiscount = new Map<number, string[]>();
+  let skipped = 0;
+  for (const item of items) {
+    const discount = discountForFinalPrice(item.price_sale, finalPrice);
+    if (discount === 0) { skipped++; continue; }
+    byDiscount.set(discount, [...(byDiscount.get(discount) ?? []), item.id]);
+  }
+  for (const [discount, ids] of byDiscount) {
+    await updateProductsQuick(ids, { discount_percentage: discount });
+  }
+  return skipped;
 }

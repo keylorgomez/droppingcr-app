@@ -220,8 +220,10 @@ export default function EditProductPage() {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCT(id!) });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCTS });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCTS_WITH_VARIANTS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ADMIN_PRODUCTS });
       showToast("Producto actualizado.", "success");
-      navigate(`/product/${product!.slug}`);
+      // Oculto o archivado, la ficha pública da 404: se vuelve a la tabla.
+      navigate(isActive && !product!.archived_at ? `/product/${product!.slug}` : "/admin/products");
     },
     onError: (err: Error) => showToast(err.message, "error"),
   });
@@ -232,13 +234,14 @@ export default function EditProductPage() {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCTS });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCTS_WITH_VARIANTS });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCT(id!) });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ADMIN_PRODUCTS });
       showToast(
         result === "archived"
           ? "Producto archivado: ya no sale en el catálogo y sus ventas quedan en el historial."
           : "Producto eliminado.",
         "success",
       );
-      navigate("/");
+      navigate("/admin/products");
     },
     onError: (err: Error) => showToast(err.message, "error"),
   });
@@ -248,6 +251,7 @@ export default function EditProductPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCTS });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCT(id!) });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ADMIN_PRODUCTS });
       setIsActive(true);
       showToast("Producto restaurado: vuelve a salir en el catálogo.", "success");
     },

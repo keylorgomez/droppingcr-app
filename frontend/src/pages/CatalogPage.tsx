@@ -9,7 +9,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Header from "../components/ui/Header";
 import PromoBanner from "../components/PromoBanner";
 import ProductCard from "../components/catalog/ProductCard";
-import { catalogSortRank } from "../services/productService";
+import { catalogSortRank, isBuyableDeal } from "../services/productService";
 import { matchesSearch, discountedPrice } from "../lib/formatters";
 import { compareSizes, normalizeSize, sizeGroup, type SizeGroup } from "../lib/sizes";
 import { SizeFilter, FitFilter } from "../components/catalog/CatalogFilters";
@@ -247,7 +247,7 @@ export default function CatalogPage() {
   const { data: products = [], isLoading, isError } = useCatalogProducts();
 
   const maxDiscountPercent = useMemo(
-    () => products.reduce((max, p) => (p.is_active && p.discount_percentage > max ? p.discount_percentage : max), 0),
+    () => products.reduce((max, p) => (p.is_active && isBuyableDeal(p) && p.discount_percentage > max ? p.discount_percentage : max), 0),
     [products]
   );
 
@@ -260,7 +260,7 @@ export default function CatalogPage() {
     if (filter === "oculto")     return products.filter((p) => !p.is_active && !p.is_archived);
     if (!filter) return listed;
     if (filter === "nuevo")      return listed.filter((p) => p.is_new);
-    if (filter === "descuentos") return listed.filter((p) => p.discount_percentage > 0);
+    if (filter === "descuentos") return listed.filter(isBuyableDeal);
     return listed.filter((p) => p.categories.some((c) => c.slug === filter));
   }, [products, filter, isAdmin]);
 
@@ -714,6 +714,7 @@ export default function CatalogPage() {
                   discount_percentage={product.discount_percentage}
                   is_sold_out={product.is_sold_out}
                   is_reserved={product.is_reserved}
+                  isLastPiece={product.is_last_piece}
                   onClick={() => {
                     sessionStorage.setItem(CATALOG_STATE_KEY, JSON.stringify({
                       page, scrollY: window.scrollY, filter, search, selectedSizes, selectedFits, sort,

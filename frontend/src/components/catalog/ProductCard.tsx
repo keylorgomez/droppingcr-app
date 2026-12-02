@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { Pencil, EyeOff, ArrowUpRight } from "lucide-react";
+import { Pencil, EyeOff, ArrowUpRight, Camera } from "lucide-react";
 import { cloudinaryUrl } from "../../lib/cloudinary";
 import { cn } from "../../lib/utils";
 import { discountedPrice } from "../../lib/formatters";
@@ -16,6 +16,8 @@ interface ProductCardProps {
   discount_percentage?: number;
   is_sold_out?: boolean;
   is_reserved?: boolean;
+  /** Queda una sola unidad: reemplaza la línea de tallas por "Última pieza". */
+  isLastPiece?: boolean;
   isHidden?: boolean;
   /** Texto del sello cuando está oculta (admin): "Oculto", "Archivado"… */
   hiddenLabel?: string;
@@ -46,6 +48,7 @@ export default function ProductCard({
   discount_percentage = 0,
   is_sold_out = false,
   is_reserved = false,
+  isLastPiece = false,
   isHidden = false,
   hiddenLabel = "Oculto",
   sizes = [],
@@ -162,12 +165,14 @@ export default function ProductCard({
         {/* Contador de fotos */}
         {allImages.length > 1 && !unavailable && (
           <motion.span
-            className="absolute bottom-3 left-3 z-10 rounded-full bg-ink-950/45 backdrop-blur-sm
+            className="absolute bottom-3 left-3 z-10 flex items-center gap-1 rounded-full bg-ink-950/45 backdrop-blur-sm
                        text-bone text-[10px] tnum font-medium leading-none px-2 py-1.5"
+            aria-label={`${allImages.length} fotos`}
             initial={false}
             animate={{ opacity: isHovered ? 0 : 1 }}
             transition={{ duration: 0.25 }}
           >
+            <Camera size={11} strokeWidth={2} aria-hidden="true" />
             {allImages.length}
           </motion.span>
         )}
@@ -274,9 +279,15 @@ export default function ProductCard({
               {FIT_INFO[fit].label}
             </span>
           )}
-          <p className="text-[11px] text-ink-400 tracking-wide truncate">
-            {!unavailable && sizes.length > 0 ? `Tallas: ${sizes.join(" · ")}` : ""}
-          </p>
+          {!unavailable && isLastPiece ? (
+            <p className="text-[11.5px] font-semibold text-ink-900 truncate">
+              Última pieza{sizes.length === 1 ? ` · ${/^talla/i.test(sizes[0]) ? sizes[0] : `Talla ${sizes[0]}`}` : ""}
+            </p>
+          ) : (
+            <p className="text-[11.5px] text-ink-500 tracking-wide truncate">
+              {!unavailable && sizes.length > 0 ? `Tallas: ${sizes.join(" · ")}` : ""}
+            </p>
+          )}
         </div>
       </div>
     </>

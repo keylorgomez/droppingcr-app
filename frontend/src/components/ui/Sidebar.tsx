@@ -2,11 +2,12 @@ import { useMemo } from "react";
 import { useCatalogProducts } from "../../hooks/useCatalogProducts";
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
-import { X, Settings2, CreditCard, Receipt, Coins, ShoppingBag, Printer, LayoutDashboard, PackagePlus, PackageSearch } from "lucide-react";
+import { X, Settings2, CreditCard, Receipt, Coins, ShoppingBag, Printer, LayoutDashboard, Package, PackageSearch } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { cn } from "../../lib/utils";
 import { ROUTES } from "../../constants/app";
 import Logo from "./Logo";
+import { isBuyableDeal } from "../../services/productService";
 
 interface SidebarProps {
   open: boolean;
@@ -15,7 +16,7 @@ interface SidebarProps {
 
 const adminLinks = [
   { label: "Dashboard",         icon: LayoutDashboard, href: "/admin/dashboard"    },
-  { label: "Nuevo producto",    icon: PackagePlus,     href: "/admin/products/new" },
+  { label: "Productos",         icon: Package,         href: "/admin/products"     },
   { label: "Categorías",        icon: Settings2,       href: "/admin/categories"   },
   { label: "Cobros pendientes", icon: CreditCard,      href: "/admin/deudas"       },
   { label: "Encargos",          icon: PackageSearch,   href: "/admin/encargos"     },
@@ -40,7 +41,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
   // Categorías y accesos según lo que se ve en el catálogo (sin archivo).
   const listed       = useMemo(() => products.filter((p) => p.is_listed), [products]);
   const hasNew       = listed.some((p) => p.is_new);
-  const hasDiscounts = listed.some((p) => p.discount_percentage > 0);
+  const hasDiscounts = listed.some(isBuyableDeal);
   const hasHidden    = products.some((p) => !p.is_active && !p.is_archived);
   const hasArchive   = products.some((p) => p.is_archived || p.is_stale);
 

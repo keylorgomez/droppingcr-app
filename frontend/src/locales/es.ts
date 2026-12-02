@@ -223,6 +223,22 @@ export const es = {
     productInfo:            "Información del producto",
   },
 
+  // ── Tabla de productos (admin) ─────────────────────────────────────────────
+  adminProducts: {
+    title:             "Productos",
+    subtitle:          "Todo el inventario, también lo oculto y lo agotado. Cambiá precio, descuento, Nuevo o Visible sin abrir la ficha.",
+    searchPlaceholder: "Buscar por nombre…",
+    empty:             "Ningún producto coincide con estos filtros.",
+    bulkDiscount:      "Poner % de descuento",
+    bulkFinalPrice:    "Dejar en precio final",
+    bulkClearDiscount: "Quitar descuento",
+    bulkMarkNew:       "Marcar como Nuevo",
+    bulkUnmarkNew:     "Quitar Nuevo",
+    bulkHide:          "Ocultar",
+    bulkShow:          "Mostrar",
+    saved:             "Cambios guardados",
+  },
+
   // ── Categorías ─────────────────────────────────────────────────────────────
   categories: {
     title:            "Categorías",
