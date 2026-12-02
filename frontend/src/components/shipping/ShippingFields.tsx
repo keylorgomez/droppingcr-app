@@ -80,7 +80,7 @@ export function ShippingFields({ form, errors }: ShippingFieldsProps) {
             <select
               value={province}
               onChange={(e) => selectProvince(e.target.value)}
-              className={inputCls}
+              className={`${inputCls} select-ink pr-9`}
             >
               <option value="">Seleccionar provincia…</option>
               {CR_PROVINCES.map((provinceName) => (
@@ -99,7 +99,7 @@ export function ShippingFields({ form, errors }: ShippingFieldsProps) {
               <select
                 value={canton}
                 onChange={(e) => selectCanton(e.target.value)}
-                className={inputCls}
+                className={`${inputCls} select-ink pr-9`}
               >
                 <option value="">Seleccionar cantón…</option>
                 {getCantons(province).map((cantonName) => (
@@ -119,7 +119,7 @@ export function ShippingFields({ form, errors }: ShippingFieldsProps) {
               <select
                 value={district}
                 onChange={(e) => selectDistrict(e.target.value)}
-                className={inputCls}
+                className={`${inputCls} select-ink pr-9`}
               >
                 <option value="">Seleccionar distrito…</option>
                 {getDistricts(province, canton).map((districtName) => (

@@ -4,7 +4,7 @@ import { CARRIER_LABEL, type ShippingChoice } from "../../lib/shippingQuote";
 import { cn } from "../../lib/utils";
 
 const selectCls =
-  "w-full h-11 rounded-btn border border-ink-200 bg-white px-3 text-[13px] text-ink-900 " +
+  "select-ink w-full h-11 rounded-btn border border-ink-200 bg-white pl-3.5 text-[13px] text-ink-900 " +
   "outline-none focus:border-ink-900 disabled:bg-ink-50 disabled:text-ink-300";
 
 /**
