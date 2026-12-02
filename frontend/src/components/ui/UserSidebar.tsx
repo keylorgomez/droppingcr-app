@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "motion/react";
-import { X, User, ShoppingBag, LogOut, LayoutDashboard, Package, ClipboardList, CreditCard } from "lucide-react";
+import { X, User, ShoppingBag, LogOut, LayoutDashboard, Package, ClipboardList, CreditCard, Printer } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { UserRole } from "../../context/AuthContext";
 
@@ -29,9 +29,10 @@ const customerLinks = [
 
 const adminLinks = [
   { label: "Panel Admin",  icon: LayoutDashboard, href: "/admin/dashboard"    },
-  { label: "Productos",    icon: Package,         href: "/admin/products/new" },
+  { label: "Productos",    icon: Package,         href: "/admin/products"     },
   { label: "Pedidos",      icon: ClipboardList,   href: "/admin/pedidos"      },
   { label: "Cobros",       icon: CreditCard,      href: "/admin/deudas"       },
+  { label: "Etiquetas",    icon: Printer,         href: "/admin/etiquetas"    },
   { label: "Mi perfil",   icon: User,            href: "/profile"            },
   { label: "Mis pedidos", icon: ShoppingBag,     href: "/my-orders"          },
 ];

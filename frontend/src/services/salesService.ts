@@ -995,3 +995,15 @@ export async function updateSaleAdmin(
     if (clearErr) throw new Error(clearErr.message);
   }
 }
+
+/** Corrige nombre, teléfono o dirección de una venta ya registrada (no toca montos). */
+export async function updateSaleContact(
+  saleId: string,
+  patch: {
+    guest_name: string | null; guest_phone: string | null;
+    province: string | null; canton: string | null; district: string | null; address_detail: string | null;
+  }
+): Promise<void> {
+  const { error } = await supabase.from("sales").update(patch).eq("id", saleId);
+  if (error) throw new Error(error.message);
+}

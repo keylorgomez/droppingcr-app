@@ -3,10 +3,10 @@ import ProductThumb from "../../components/ui/ProductThumb";
 import ShowMore from "../../components/ui/ShowMore";
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Search, X, Package,
-  Truck, MapPin, ChevronRight, ArrowLeft, Plus,
+  Truck, MapPin, ChevronRight, ArrowLeft, Plus, Printer, PackageCheck, Send,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import Header from "../../components/ui/Header";
@@ -14,15 +14,26 @@ import {
   getAllSales,
   SHIPPING_OPTIONS,
   deliveryStatusMeta,
+  updateSaleAdmin,
   type AdminSale,
+  type DeliveryStatus,
 } from "../../services/salesService";
 import {
   getAllOrders,
+  updateOrderAdmin,
   type AdminOrder,
 } from "../../services/ordersService";
+import CopyButton from "../../components/ui/CopyButton";
+import WhatsAppIcon from "../../components/ui/WhatsAppIcon";
+import { useToast } from "../../components/ui/Toast";
+import { phoneForCopy } from "../../lib/clipboard";
+import { preloadLabelPdf, printLabel } from "../../lib/printLabel";
+import { labelForOrder, labelForSale, shippedWhatsAppUrl } from "../../lib/orderShipping";
+import { decodeCartLink, CART_LINK_PARAM, type CartLink } from "../../lib/cartLink";
 import { cn } from "../../lib/utils";
 import { formatDate, normalizeText, displayPhone } from "../../lib/formatters";
 import { QUERY_KEYS } from "../../constants/queryKeys";
+import { DELIVERY_STATUS } from "../../constants/domain";
 import SaleDetailModal  from "../../components/orders/SaleDetailModal";
 import OrderDetailModal from "../../components/orders/OrderDetailModal";
 import NewOrderModal    from "../../components/orders/NewOrderModal";
@@ -39,7 +50,9 @@ function shippingLabel(method: string) {
 
 const TABS = [
   { id: "all",       label: "Todos",      statuses: null                                      },
-  { id: "pending",   label: "Pendientes", statuses: ["validating", "confirmed", "apartada"]   },
+  // "Por enviar" y no "Pendientes": junta Validando, Confirmado y Apartado, y
+  // con el nombre viejo la pestaña no coincidía con la etiqueta del pedido.
+  { id: "pending",   label: "Por enviar", statuses: ["validating", "confirmed", "apartada"]   },
   { id: "shipped",   label: "Enviados",   statuses: ["shipped"]                               },
   { id: "delivered", label: "Entregados", statuses: ["delivered"]                             },
   { id: "cancelled", label: "Cancelados", statuses: ["cancelled"]                             },
@@ -82,7 +95,10 @@ function ExternalRow({ sale, onClick }: { sale: ExternalSale; onClick: () => voi
           {sale.guest_name ?? "Cliente sin nombre"}
         </p>
         {sale.guest_phone && (
-          <p className="text-[11px] text-ink-300 truncate">{displayPhone(sale.guest_phone)}</p>
+          <p className="flex items-center gap-0.5 text-[11px] text-ink-400 truncate">
+            {displayPhone(sale.guest_phone)}
+            <CopyButton text={phoneForCopy(sale.guest_phone)} label="Copiar teléfono" toastText="Teléfono copiado" size={12} className="w-6 h-6" />
+          </p>
         )}
         <span className="inline-block mt-1 text-[10px] font-semibold rounded-full px-2 py-0.5 bg-purple-50 text-purple-600">
           {sale.from_special_order ? "Encargo" : "Externa"}
@@ -133,7 +149,10 @@ function SaleRow({ sale, onClick }: { sale: AdminSale; onClick: () => void }) {
           {sale.guest_name ?? "Cliente sin nombre"}
         </p>
         {sale.guest_phone && (
-          <p className="text-[11px] text-ink-300 truncate">{displayPhone(sale.guest_phone)}</p>
+          <p className="flex items-center gap-0.5 text-[11px] text-ink-400 truncate">
+            {displayPhone(sale.guest_phone)}
+            <CopyButton text={phoneForCopy(sale.guest_phone)} label="Copiar teléfono" toastText="Teléfono copiado" size={12} className="w-6 h-6" />
+          </p>
         )}
         <div className="flex items-center gap-1.5 mt-0.5">
           {isPersonal
@@ -219,7 +238,10 @@ function OrderRow({ order, onClick }: { order: AdminOrder; onClick: () => void }
           {order.guest_name ?? "Cliente sin nombre"}
         </p>
         {order.guest_phone && (
-          <p className="text-[11px] text-ink-300 truncate">{displayPhone(order.guest_phone)}</p>
+          <p className="flex items-center gap-0.5 text-[11px] text-ink-400 truncate">
+            {displayPhone(order.guest_phone)}
+            <CopyButton text={phoneForCopy(order.guest_phone)} label="Copiar teléfono" toastText="Teléfono copiado" size={12} className="w-6 h-6" />
+          </p>
         )}
         <div className="flex items-center gap-1.5 mt-0.5">
           {isPersonal
@@ -250,18 +272,118 @@ function OrderRow({ order, onClick }: { order: AdminOrder; onClick: () => void }
   );
 }
 
+// ── Acciones rápidas de la fila ───────────────────────────────────────────
+
+const PENDING_STATUSES: string[] = [DELIVERY_STATUS.VALIDATING, DELIVERY_STATUS.CONFIRMED, DELIVERY_STATUS.APARTADA];
+
+function QuickActions({
+  item, busy, onSetStatus, onOpen,
+}: {
+  item: Extract<UnifiedItem, { kind: "sale" | "order" }>;
+  busy: boolean;
+  onSetStatus: (next: DeliveryStatus) => void;
+  onOpen: () => void;
+}) {
+  const { data } = item;
+  const status     = data.delivery_status;
+  const isPersonal = data.shipping_method === "personal_grecia";
+  const isCorreos  = data.shipping_method.startsWith("correos");
+  const pending    = PENDING_STATUSES.includes(status);
+  const shipped    = status === DELIVERY_STATUS.SHIPPED;
+  if (!pending && !shipped) return null;
+
+  const btn = "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-btn border border-ink-200 text-[12px] text-ink-700 " +
+              "hover:border-ink-900 hover:text-ink-900 transition-colors disabled:opacity-50";
+  const waUrl = shipped ? shippedWhatsAppUrl(data.guest_phone, data.tracking_number) : null;
+
+  const needsTracking = isCorreos && !data.tracking_number?.trim();
+  // Enviar y avisar en un toque: al marcarlo sale de "Por enviar", y avisar
+  // después obligaba a ir a buscarlo a otra pestaña.
+  const shipAndNotifyUrl = pending && !isPersonal && !needsTracking
+    ? shippedWhatsAppUrl(data.guest_phone, data.tracking_number)
+    : null;
+
+  function handleShip() {
+    // Correos exige número de guía: eso se escribe en el detalle.
+    if (needsTracking) { onOpen(); return; }
+    onSetStatus(DELIVERY_STATUS.SHIPPED);
+  }
+
+  return (
+    <div className="flex flex-wrap gap-1.5 px-4 pb-3 -mt-1 pl-[76px]">
+      {pending && !isPersonal && (
+        <button type="button" className={btn} onClick={() => printLabel(item.kind === "order" ? labelForOrder(item.data) : labelForSale(item.data))}>
+          <Printer size={13} strokeWidth={2} /> Guía
+        </button>
+      )}
+      {shipAndNotifyUrl && (
+        <a
+          href={shipAndNotifyUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => { if (!busy) onSetStatus(DELIVERY_STATUS.SHIPPED); }}
+          className={btn}
+        >
+          <WhatsAppIcon size={13} /> Enviado + avisar
+        </a>
+      )}
+      {pending && (
+        <button type="button" disabled={busy} className={btn} onClick={isPersonal ? () => onSetStatus(DELIVERY_STATUS.DELIVERED) : handleShip}>
+          {isPersonal
+            ? <><PackageCheck size={13} strokeWidth={2} /> Entregado</>
+            : <><Send size={13} strokeWidth={2} /> {needsTracking ? "Enviar (falta guía)" : shipAndNotifyUrl ? "Solo enviado" : "Marcar enviado"}</>}
+        </button>
+      )}
+      {shipped && waUrl && (
+        <a href={waUrl} target="_blank" rel="noopener noreferrer" className={btn}>
+          <WhatsAppIcon size={13} /> Avisar envío
+        </a>
+      )}
+      {shipped && (
+        <button type="button" disabled={busy} className={btn} onClick={() => onSetStatus(DELIVERY_STATUS.DELIVERED)}>
+          <PackageCheck size={13} strokeWidth={2} /> Entregado
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ── Page ───────────────────────────────────────────────────────────────────
 
 export default function OrdersPage() {
   const navigate       = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const [activeTab,     setActiveTab]     = useState<TabId>("all");
+  // Abre en "Por enviar": es lo que se trabaja todos los días.
+  const [activeTab,     setActiveTab]     = useState<TabId>("pending");
   const [search,        setSearch]        = useState("");
   const [selectedSale,  setSelectedSale]  = useState<AdminSale  | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [selectedExternal, setSelectedExternal] = useState<ExternalSale | null>(null);
   const [showNewModal,  setShowNewModal]  = useState(false);
+  const [cartLink,      setCartLink]      = useState<CartLink | null>(null);
+  const queryClient   = useQueryClient();
+  const { showToast } = useToast();
+
+  useEffect(() => { preloadLabelPdf(); }, []);
+
+  const statusMutation = useMutation({
+    mutationFn: ({ item, next }: { item: Extract<UnifiedItem, { kind: "sale" | "order" }>; next: DeliveryStatus }) =>
+      item.kind === "order"
+        ? updateOrderAdmin(item.data.id, next, item.data.tracking_number, item.data.note, item.data.delivery_status)
+        : updateSaleAdmin(item.data.id, next, item.data.tracking_number, item.data.note, item.data.delivery_status, item.data.variant_id),
+    onSuccess: (_data, { next }) => showToast(next === DELIVERY_STATUS.DELIVERED ? "Marcado como entregado" : "Marcado como enviado", "success"),
+    onError:   (err) => showToast((err as Error).message, "error"),
+    // Lo mismo que invalida el detalle: salir de "apartada" libera la pieza.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ADMIN_SALES });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ADMIN_ORDERS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PAYMENTS_LOG });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.GROUPED_DEBTS });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.FINANCE });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PRODUCTS });
+    },
+  });
 
 
   // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -272,6 +394,14 @@ export default function OrdersPage() {
   useEffect(() => {
     if (searchParams.get("draft") === "true") {
       setShowNewModal(true);
+      window.history.replaceState({}, "", "/admin/pedidos");
+    }
+    // Link que trae el WhatsApp del carrito: abre el pedido ya cargado.
+    const code = searchParams.get(CART_LINK_PARAM);
+    if (code) {
+      const decoded = decodeCartLink(code);
+      if (decoded) { setCartLink(decoded); setShowNewModal(true); }
+      else showToast("El link del pedido no se pudo leer", "error");
       window.history.replaceState({}, "", "/admin/pedidos");
     }
   }, []);
@@ -317,15 +447,23 @@ export default function OrdersPage() {
     const searchQuery  = normalizeText(search.trim());
     const phoneQuery   = searchQuery.replace(/\D/g, "");
     if (!searchQuery) return byTab;
-    return byTab.filter((unifiedItem) => {
+    // Al buscar se mira todo lo vigente, no solo la pestaña: buscar a un
+    // cliente para copiar su número no debe fallar porque ya se le entregó.
+    const pool = activeTab === "cancelled"
+      ? byTab
+      : unified.filter((unifiedItem) => deliveryOf(unifiedItem) !== "cancelled");
+    return pool.filter((unifiedItem) => {
       const { data } = unifiedItem;
+      const productNames = unifiedItem.kind === "order"
+        ? unifiedItem.data.items.map((item) => item.product_name)
+        : [unifiedItem.data.product_name];
       const nameMatch  = normalizeText(data.guest_name ?? "").includes(searchQuery)
-        || (unifiedItem.kind === "external" && normalizeText(unifiedItem.data.product_name).includes(searchQuery));
+        || productNames.some((name) => normalizeText(name).includes(searchQuery));
       const phoneMatch = phoneQuery.length > 0 &&
         (data.guest_phone ?? "").replace(/\D/g, "").includes(phoneQuery);
       return nameMatch || phoneMatch;
     });
-  }, [byTab, search]);
+  }, [byTab, unified, activeTab, search]);
 
   const counts = useMemo(() => ({
     all:       unified.filter((unifiedItem) => deliveryOf(unifiedItem) !== "cancelled").length,
@@ -424,7 +562,7 @@ export default function OrdersPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre o WhatsApp…"
+            placeholder="Buscar por cliente, WhatsApp o producto…"
             className="w-full rounded-xl border border-ink-200 pl-9 pr-9 py-2.5 text-sm
                        text-brand-dark placeholder:text-ink-300 outline-none
                        focus:border-brand-primary focus:ring-1 focus:ring-brand-primary/20
@@ -482,17 +620,25 @@ export default function OrdersPage() {
           <div className="bg-white rounded-2xl border border-ink-100 shadow-sm overflow-hidden">
             {paged.visible.map((unifiedItem) =>
               unifiedItem.kind === "sale" ? (
-                <SaleRow
-                  key={`sale-${unifiedItem.data.id}`}
-                  sale={unifiedItem.data}
-                  onClick={() => setSelectedSale(unifiedItem.data)}
-                />
+                <div key={`sale-${unifiedItem.data.id}`} className="border-b border-ink-50 last:border-b-0 [&>button]:border-b-0">
+                  <SaleRow sale={unifiedItem.data} onClick={() => setSelectedSale(unifiedItem.data)} />
+                  <QuickActions
+                    item={unifiedItem}
+                    busy={statusMutation.isPending}
+                    onSetStatus={(next) => statusMutation.mutate({ item: unifiedItem, next })}
+                    onOpen={() => setSelectedSale(unifiedItem.data)}
+                  />
+                </div>
               ) : unifiedItem.kind === "order" ? (
-                <OrderRow
-                  key={`order-${unifiedItem.data.id}`}
-                  order={unifiedItem.data}
-                  onClick={() => setSelectedOrder(unifiedItem.data)}
-                />
+                <div key={`order-${unifiedItem.data.id}`} className="border-b border-ink-50 last:border-b-0 [&>button]:border-b-0">
+                  <OrderRow order={unifiedItem.data} onClick={() => setSelectedOrder(unifiedItem.data)} />
+                  <QuickActions
+                    item={unifiedItem}
+                    busy={statusMutation.isPending}
+                    onSetStatus={(next) => statusMutation.mutate({ item: unifiedItem, next })}
+                    onOpen={() => setSelectedOrder(unifiedItem.data)}
+                  />
+                </div>
               ) : (
                 <ExternalRow
                   key={`ext-${unifiedItem.data.id}`}
@@ -532,7 +678,8 @@ export default function OrdersPage() {
         {showNewModal && (
           <NewOrderModal
             key="new-order-modal"
-            onClose={() => setShowNewModal(false)}
+            initialCart={cartLink ?? undefined}
+            onClose={() => { setShowNewModal(false); setCartLink(null); }}
           />
         )}
       </AnimatePresence>

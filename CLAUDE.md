@@ -497,6 +497,17 @@ puede comprar, y listarla era justo lo que frustraba a quien entraba a buscar of
 precio, %, Nuevo y Visible, y acciones masivas. "Dejar en precio final" calcula el %
 entero por pieza, así que el precio puede quedar unos colones arriba o abajo.
 
+**Del carrito a un pedido: `?carrito=` es contrato público**
+El WhatsApp del carrito incluye `/admin/pedidos?carrito=<código>` (`lib/cartLink.ts`):
+al abrirlo como admin, "Nuevo pedido" se precarga con piezas, tallas, dirección y forma
+de pago. Ese link ya viaja en chats de clientes: **renombrar el parámetro o cambiar el
+formato del código rompe pedidos ya enviados** (igual que `PARAM` del catálogo).
+
+**Pedidos: entrega editable y acciones en la fila**
+`DeliveryCard` muestra y corrige nombre, WhatsApp y dirección de una venta o pedido
+(solo contacto: el costo de envío no cambia). La lista abre en "Por enviar" y cada fila
+tiene Guía, "Enviado + avisar" y Entregado; la búsqueda mira todas las pestañas.
+
 **Badge "NUEVO"**
 - Se activa con el check al publicar y **expira solo a los 30 días** (`NEW_BADGE_DAYS`),
   leyendo `new_since`. No hay cron: el cálculo es en el cliente

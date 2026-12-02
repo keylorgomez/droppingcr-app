@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useCatalogProducts } from "../../hooks/useCatalogProducts";
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
-import { X, Settings2, CreditCard, Receipt, Coins, ShoppingBag, Printer, LayoutDashboard, Package, PackageSearch } from "lucide-react";
+import { X, Settings2, CreditCard, Receipt, Coins, ShoppingBag, Printer, LayoutDashboard, Package, PackageSearch, ClipboardList } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { cn } from "../../lib/utils";
 import { ROUTES } from "../../constants/app";
@@ -14,16 +14,18 @@ interface SidebarProps {
   onClose: () => void;
 }
 
+// Ordenado por uso: lo de todos los días arriba, la contabilidad abajo.
 const adminLinks = [
   { label: "Dashboard",         icon: LayoutDashboard, href: "/admin/dashboard"    },
+  { label: "Pedidos",           icon: ClipboardList,   href: "/admin/pedidos"      },
   { label: "Productos",         icon: Package,         href: "/admin/products"     },
-  { label: "Categorías",        icon: Settings2,       href: "/admin/categories"   },
   { label: "Cobros pendientes", icon: CreditCard,      href: "/admin/deudas"       },
   { label: "Encargos",          icon: PackageSearch,   href: "/admin/encargos"     },
-  { label: "Movimientos",       icon: Receipt,         href: "/admin/movimientos"  },
-  { label: "Ganancias",         icon: Coins,           href: "/admin/ganancias"    },
-  { label: "Gastos",            icon: ShoppingBag,     href: "/admin/gastos"       },
   { label: "Etiquetas",         icon: Printer,         href: "/admin/etiquetas"    },
+  { label: "Movimientos",       icon: Receipt,         href: "/admin/movimientos"  },
+  { label: "Gastos",            icon: ShoppingBag,     href: "/admin/gastos"       },
+  { label: "Ganancias",         icon: Coins,           href: "/admin/ganancias"    },
+  { label: "Categorías",        icon: Settings2,       href: "/admin/categories"   },
 ];
 
 export default function Sidebar({ open, onClose }: SidebarProps) {

@@ -11,6 +11,7 @@ import { getLiveStocks } from "../services/cartService";
 import { cn } from "../lib/utils";
 import { STORE_WHATSAPP, SITE_URL, ROUTES } from "../constants/app";
 import { SHIPPING_RATES } from "../config/shipping";
+import { encodeCartLink, CART_LINK_PARAM } from "../lib/cartLink";
 import { SINPE_MOVIL } from "../config/payments";
 import WhatsAppIcon from "../components/ui/WhatsAppIcon";
 import ShippingPicker from "../components/cart/ShippingPicker";
@@ -250,6 +251,14 @@ export default function CartPage() {
   // confundir tallas o modelos parecidos) y la dirección a completar, que es
   // lo primero que hay que preguntar para cotizar el envío.
   function buildWhatsAppMessage(): string {
+    const orderLink = `${SITE_URL}/admin/pedidos?${CART_LINK_PARAM}=${encodeCartLink({
+      items:    validItems.map((i) => ({ variantId: i.variant_id, qty: i.quantity })),
+      province: shipping.province,
+      canton:   shipping.canton,
+      district: shipping.district,
+      carrier:  shipping.carrier,
+      payment:  payMethod,
+    })}`;
     const lines = validItems.map(
       (i) => `• ${i.product_name} — Talla ${i.variant_size} x${i.quantity} — ₡${(i.price * i.quantity).toLocaleString("en-US")}\n  ${SITE_URL}${ROUTES.PRODUCT(i.slug)}`
     );
@@ -266,7 +275,8 @@ export default function CartPage() {
       lines.join("\n") +
       `\n\n${totals}\n\n` +
       `Envío a: ${where}\n` +
-      `Pago con: ${payMethod || "(SINPE / transferencia / contra entrega)"}`
+      `Pago con: ${payMethod || "(SINPE / transferencia / contra entrega)"}` +
+      `\n\nCódigo de pedido (para la tienda): ${orderLink}`
     );
   }
 

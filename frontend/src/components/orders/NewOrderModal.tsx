@@ -25,6 +25,8 @@ import {
 } from "../../services/productService";
 import { cn } from "../../lib/utils";
 import { QUERY_KEYS } from "../../constants/queryKeys";
+import { getDefaultCarrier } from "../../config/shipping";
+import type { CartLink } from "../../lib/cartLink";
 
 // ── Shared style ───────────────────────────────────────────────────────────
 
@@ -55,11 +57,13 @@ interface CartItem {
 
 interface NewOrderModalProps {
   onClose: () => void;
+  /** Carrito que llegó por el link del WhatsApp: precarga piezas y dirección. */
+  initialCart?: CartLink;
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
 
-export default function NewOrderModal({ onClose }: NewOrderModalProps) {
+export default function NewOrderModal({ onClose, initialCart }: NewOrderModalProps) {
   // Un id por intento de pedido; se renueva al registrar.
   const requestId = useRef(crypto.randomUUID());
   const { showToast } = useToast();
@@ -133,6 +137,53 @@ export default function NewOrderModal({ onClose }: NewOrderModalProps) {
     if (!searchQuery) return products;
     return products.filter((product) => normalizeText(product.name).includes(searchQuery));
   }, [products, pickerSearch]);
+
+  // Precarga del carrito web, una sola vez y cuando ya está el stock en vivo:
+  // así lo que se vendió mientras tanto se avisa en vez de fallar al guardar.
+  const cartAppliedRef = useRef(false);
+  useEffect(() => {
+    if (!initialCart || cartAppliedRef.current || productsLoading) return;
+    cartAppliedRef.current = true;
+
+    const missing: string[] = [];
+    const loaded: CartItem[] = [];
+    for (const { variantId, qty } of initialCart.items) {
+      const product = products.find((p) => p.variants.some((v) => v.id === variantId));
+      const variant = product?.variants.find((v) => v.id === variantId);
+      if (!product || !variant) { missing.push("una pieza ya vendida u oculta"); continue; }
+      const quantity = Math.min(qty, variant.stock);
+      if (quantity < qty) missing.push(`${product.name} talla ${variant.size} (quedan ${variant.stock})`);
+      loaded.push({
+        tempId:       `${variantId}-${Date.now()}`,
+        product_id:   product.id,
+        product_name: product.name,
+        variant_id:   variant.id,
+        variant_size: variant.size,
+        quantity,
+        sale_price:   discountedPrice(product.price_sale, product.discount_percentage),
+        image_url:    product.image_url,
+        maxStock:     variant.stock,
+      });
+    }
+    setCartItems(loaded);
+
+    const { province, canton, district, carrier, payment } = initialCart;
+    if (province) {
+      shipping.selectProvince(province);
+      if (canton) {
+        shipping.selectCanton(canton);
+        if (canton !== "Grecia") shipping.setDeliveryType("envio");
+        if (district) {
+          shipping.selectDistrict(district);
+          shipping.setCarrierChoice(carrier ?? getDefaultCarrier(canton, district));
+        }
+      }
+    }
+    if (payment) setNote(`Pago: ${payment} · pedido desde la web`);
+
+    if (missing.length) showToast(`Revisá: ${missing.join(", ")}`, "error");
+    else showToast("Pedido cargado desde el carrito. Falta nombre y WhatsApp.", "success");
+  }, [initialCart, products, productsLoading, shipping, showToast]);
 
   const itemsTotal = cartItems.reduce((total, item) => total + item.sale_price * item.quantity, 0);
   const orderTotal = itemsTotal + shippingCost;

@@ -25,6 +25,8 @@ import {
   SPECIAL_ORDER_FLOW, SPECIAL_ORDER_STATUS_LABEL,
   type SpecialOrder, type SpecialOrderStatus,
 } from "../../services/specialOrdersService";
+import CopyButton from "../../components/ui/CopyButton";
+import { phoneForCopy } from "../../lib/clipboard";
 
 const inputCls =
   "w-full rounded-xl border border-ink-200 px-4 py-2.5 text-sm text-brand-dark placeholder:text-ink-300 " +
@@ -653,6 +655,9 @@ function GroupCard({
             <span className="block font-semibold text-[15px] text-brand-dark truncate">{group.name}</span>
             <span className="block text-[12px] text-ink-500 tnum mt-0.5">
               {displayPhone(group.phone) ?? "Sin teléfono"}
+              {group.phone && (
+                <CopyButton text={phoneForCopy(group.phone)} label="Copiar teléfono" toastText="Teléfono copiado" size={12} className="w-6 h-6 align-middle" />
+              )}
               <span className="text-ink-400">
                 {" · "}{group.orders.length} {group.orders.length === 1 ? "encargo" : "encargos"}
               </span>

@@ -298,3 +298,20 @@ export async function addOrderPayment(
     },
   });
 }
+
+// ── Datos de entrega (cliente + dirección) ─────────────────────────────────
+
+export interface DeliveryContactPatch {
+  guest_name:     string | null;
+  guest_phone:    string | null;
+  province:       string | null;
+  canton:         string | null;
+  district:       string | null;
+  address_detail: string | null;
+}
+
+/** Corrige nombre, teléfono o dirección de un pedido ya registrado (no toca montos). */
+export async function updateOrderContact(orderId: string, patch: DeliveryContactPatch): Promise<void> {
+  const { error } = await supabase.from("orders").update(patch).eq("id", orderId);
+  if (error) throw new Error(error.message);
+}

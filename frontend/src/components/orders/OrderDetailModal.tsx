@@ -20,8 +20,11 @@ import {
 import { QUERY_KEYS } from "../../constants/queryKeys";
 import { preloadLabelPdf, printLabel } from "../../lib/printLabel";
 import CancelSaleDialog from "./CancelSaleDialog";
+import DeliveryCard from "./DeliveryCard";
+import { updateOrderContact } from "../../services/ordersService";
+import type { DeliveryContactPatch } from "../../services/ordersService";
 import { cn } from "../../lib/utils";
-import { formatDate, formatTime, displayPhone } from "../../lib/formatters";
+import { formatDate, formatTime, displayPhone, formatPhone } from "../../lib/formatters";
 
 const inputCls =
   "w-full rounded-xl border border-ink-200 px-4 py-2.5 text-sm text-brand-dark " +
@@ -126,7 +129,6 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
   const remaining = Math.max(0, order.order_total - totalPaid);
 
   const isShipped = deliveryStatus === "shipped";
-  const hasPhone  = !!order.guest_phone;
   const isCorreos = order.shipping_method.startsWith("correos");
 
   function invalidateAll() {
@@ -184,6 +186,22 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
   // borran (la devolución ya se registró contra ellos).
   const locked = order.delivery_status === "cancelled";
 
+  // Datos de entrega vigentes: si se corrigen aquí, la guía y el WhatsApp
+  // usan los nuevos sin esperar a que se recargue la lista.
+  const [contact, setContact] = useState<DeliveryContactPatch>({
+    guest_name:     order.guest_name,
+    guest_phone:    order.guest_phone,
+    province:       order.province,
+    canton:         order.canton,
+    district:       order.district,
+    address_detail: order.address_detail,
+  });
+
+  async function saveContact(patch: DeliveryContactPatch) {
+    await updateOrderContact(order.id, patch);
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ADMIN_ORDERS });
+  }
+
   function handleSave() {
     // Cancelar no es un cambio de estado más: deshace la venta. Se confirma aparte.
     if (deliveryStatus === "cancelled" && order.delivery_status !== "cancelled") {
@@ -202,8 +220,8 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
 
   function handlePrintLabel() {
     printLabel({
-      recipientName:  order.guest_name  ?? undefined,
-      recipientPhone: order.guest_phone ?? undefined,
+      recipientName:  contact.guest_name  ?? undefined,
+      recipientPhone: contact.guest_phone ?? undefined,
       shippingMethod: order.shipping_method,
       products: order.items.map((item) => ({
         name: item.product_name,
@@ -211,10 +229,10 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
         qty:  item.quantity,
       })),
       trackingNumber: trackingNumber.trim() || undefined,
-      province:       order.province ?? undefined,
-      canton:         order.canton   ?? undefined,
-      district:       order.district ?? undefined,
-      detail:         order.address_detail ?? undefined,
+      province:       contact.province ?? undefined,
+      canton:         contact.canton   ?? undefined,
+      district:       contact.district ?? undefined,
+      detail:         contact.address_detail ?? undefined,
       cashOnDelivery: remaining,
       date: formatDate(order.sold_at),
     });
@@ -233,8 +251,11 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
     ? `¡Buenas! Te saluda Dropping CR 👋\n\nTu pedido ya va en camino 📦\n\nEl número de guía de Correos CR es: *${trackingNumber.trim()}*\n\nPodés rastrearlo en https://rastrea.correos.go.cr o en tu perfil de nuestra página. ¡Cualquier duda estamos aquí!`
     : `¡Buenas! Te saluda Dropping CR 👋\n\nTu pedido ya va en camino 🚚\n\nEn breve recibirás más información sobre la entrega. ¡Cualquier duda estamos aquí!`;
 
-  const waUrl = order.guest_phone
-    ? `https://wa.me/${order.guest_phone.replace(/\D/g, "")}?text=${encodeURIComponent(waMessage)}`
+  // formatPhone antepone el 506: con solo 8 dígitos wa.me abría un número inexistente.
+  const waNumber = formatPhone(contact.guest_phone);
+  const hasPhone = !!contact.guest_phone;
+  const waUrl = waNumber
+    ? `https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`
     : null;
 
   return (
@@ -318,6 +339,13 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
               ))}
             </div>
           </div>
+
+          <DeliveryCard
+            contact={{ ...contact, shipping_method: order.shipping_method }}
+            locked={locked}
+            onSave={saveContact}
+            onSaved={setContact}
+          />
 
           {/* Payment summary */}
           <div className="rounded-xl bg-ink-50 px-4 py-3 grid grid-cols-3 gap-2 text-center">

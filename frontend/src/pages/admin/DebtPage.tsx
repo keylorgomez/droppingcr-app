@@ -18,6 +18,8 @@ import { fmt, formatPhone, normalizeText, displayPhone } from "../../lib/formatt
 import { QUERY_KEYS } from "../../constants/queryKeys";
 import { MS_PER_DAY } from "../../constants/app";
 import { SINPE_MOVIL } from "../../config/payments";
+import CopyButton from "../../components/ui/CopyButton";
+import { phoneForCopy } from "../../lib/clipboard";
 
 // ── Antigüedad de la deuda ─────────────────────────────────────────────────
 // Lo que lleva más de 30 días es lo que hay que perseguir primero.
@@ -228,7 +230,10 @@ function ClientCard({ client }: { client: ClientDebt }) {
         <div>
           <p className="font-semibold text-sm text-brand-dark">{name}</p>
           {client.guest_phone && (
-            <p className="text-xs text-ink-400 mt-0.5">{displayPhone(client.guest_phone)}</p>
+            <p className="flex items-center gap-0.5 text-xs text-ink-400 mt-0.5">
+              {displayPhone(client.guest_phone)}
+              <CopyButton text={phoneForCopy(client.guest_phone)} label="Copiar teléfono" toastText="Teléfono copiado" size={12} className="w-6 h-6" />
+            </p>
           )}
           <p className="text-[11px] text-ink-300 mt-0.5">
             {client.sales.length} {client.sales.length === 1 ? "venta pendiente" : "ventas pendientes"}
