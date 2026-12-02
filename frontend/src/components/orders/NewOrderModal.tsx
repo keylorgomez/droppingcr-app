@@ -231,6 +231,25 @@ export default function NewOrderModal({ onClose, initialCart }: NewOrderModalPro
     setCartItems((prev) => prev.filter((cartItem) => cartItem.tempId !== tempId));
   }
 
+  // Cambiar de talla sin quitar y volver a buscar la pieza: pasa cuando se le
+  // recomienda al cliente una talla más o menos.
+  function changeCartItemSize(tempId: string, variantId: string) {
+    const item = cartItems.find((cartItem) => cartItem.tempId === tempId);
+    const product = item && products.find((prod) => prod.id === item.product_id);
+    const variant = product?.variants.find((v) => v.id === variantId);
+    if (!item || !variant || variant.id === item.variant_id) return;
+    if (cartItems.some((cartItem) => cartItem.variant_id === variant.id)) {
+      showToast(`La talla ${variant.size} ya está en el pedido: sumale cantidad a esa línea.`, "error");
+      return;
+    }
+    setCartItems((prev) => prev.map((cartItem) =>
+      cartItem.tempId === tempId
+        ? { ...cartItem, variant_id: variant.id, variant_size: variant.size, maxStock: variant.stock,
+            quantity: Math.min(cartItem.quantity, variant.stock) }
+        : cartItem
+    ));
+  }
+
   function updateCartItem(tempId: string, field: "quantity" | "sale_price", value: number) {
     setCartItems((prev) =>
       prev.map((cartItem) => {
@@ -426,93 +445,105 @@ export default function NewOrderModal({ onClose, initialCart }: NewOrderModalPro
             {/* Cart items */}
             {cartItems.length > 0 && (
               <div className="rounded-xl border border-ink-100 overflow-hidden divide-y divide-ink-50">
-                {cartItems.map((item) => (
-                  <div key={item.tempId} className="flex flex-col px-3 py-2.5 gap-1">
-                    <div className="flex items-center gap-2.5">
-                      <ProductThumb src={item.image_url} name={item.product_name} size="xs"
-                                    className="w-8 h-8 rounded-lg border border-ink-100 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium text-brand-dark truncate">
-                          {item.product_name}
-                        </p>
-                        <span className="text-[10px] bg-ink-100 text-ink-500 px-1.5 py-0.5 rounded-md font-medium">
-                          {item.variant_size}
-                        </span>
+                {cartItems.map((item) => {
+                  const product = products.find((prod) => prod.id === item.product_id);
+                  // Tallas a las que se puede cambiar: con stock, y la actual siempre.
+                  const sizeOptions = (product?.variants ?? []).filter(
+                    (variant) => variant.id === item.variant_id || variant.stock > 0
+                  );
+                  const margin = product?.price_purchase
+                    ? ((item.sale_price - product.price_purchase) / product.price_purchase) * 100
+                    : null;
+                  const marginCls =
+                    margin === null ? "" :
+                    margin < 0  ? "text-red-500"   :
+                    margin < 20 ? "text-amber-500" :
+                    margin < 40 ? "text-blue-500"  : "text-green-600";
+                  return (
+                    <div key={item.tempId} className="flex flex-col gap-2.5 px-3 py-3">
+                      {/* Renglón 1: la pieza */}
+                      <div className="flex items-start gap-2.5">
+                        <ProductThumb src={item.image_url} name={item.product_name} size="xs"
+                                      className="w-10 h-10 rounded-btn border border-ink-100 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[13px] font-medium text-ink-900 leading-snug line-clamp-2">
+                            {item.product_name}
+                          </p>
+                          {sizeOptions.length > 1 ? (
+                            <select
+                              aria-label={`Talla de ${item.product_name}`}
+                              value={item.variant_id}
+                              onChange={(e) => changeCartItemSize(item.tempId, e.target.value)}
+                              className="select-ink mt-1 h-8 max-w-full rounded-btn border border-ink-200 bg-white pl-2.5 text-[12px] text-ink-900 outline-none focus:border-ink-900"
+                            >
+                              {sizeOptions.map((variant) => (
+                                <option key={variant.id} value={variant.id}>
+                                  Talla {variant.size} · {variant.stock} disp.
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="inline-block mt-1 text-[11px] bg-ink-100 text-ink-600 px-2 py-0.5 rounded-chip font-medium">
+                              {/^talla/i.test(item.variant_size) ? item.variant_size : `Talla ${item.variant_size}`}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeCartItem(item.tempId)}
+                          aria-label={`Quitar ${item.product_name}`}
+                          className="w-8 h-8 -mr-1 rounded-btn flex items-center justify-center text-ink-400 hover:text-red-500 hover:bg-ink-50 transition-colors shrink-0"
+                        >
+                          <X size={15} />
+                        </button>
                       </div>
 
-                      {/* Quantity controls */}
-                      <div className="flex flex-col items-center gap-0.5 shrink-0">
-                        <div className="flex items-center gap-1">
+                      {/* Renglón 2: cantidad y precio */}
+                      <div className="flex items-center justify-between gap-3 pl-[50px]">
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => updateCartItem(item.tempId, "quantity", item.quantity - 1)}
-                            className="w-6 h-6 rounded-md border border-ink-200 flex items-center justify-center
-                                       text-ink-400 hover:text-ink-600 hover:border-ink-300 transition-colors"
+                            disabled={item.quantity <= 1}
+                            aria-label="Restar uno"
+                            className="w-8 h-8 rounded-btn border border-ink-200 flex items-center justify-center
+                                       text-ink-500 hover:border-ink-900 hover:text-ink-900 disabled:opacity-40 transition-colors"
                           >
-                            <Minus size={10} />
+                            <Minus size={12} />
                           </button>
-                          <input
-                            type="number"
-                            min={1}
-                            max={item.maxStock}
-                            value={item.quantity}
-                            onChange={(e) => updateCartItem(item.tempId, "quantity", Number(e.target.value))}
-                            className="w-10 text-center text-xs border border-ink-200 rounded-md
-                                       py-1 outline-none focus:border-brand-primary transition"
-                          />
+                          <span className="w-6 text-center text-[13px] tnum text-ink-900">{item.quantity}</span>
                           <button
                             type="button"
                             onClick={() => updateCartItem(item.tempId, "quantity", item.quantity + 1)}
-                            className="w-6 h-6 rounded-md border border-ink-200 flex items-center justify-center
-                                       text-ink-400 hover:text-ink-600 hover:border-ink-300 transition-colors"
+                            disabled={item.quantity >= item.maxStock}
+                            aria-label="Sumar uno"
+                            className="w-8 h-8 rounded-btn border border-ink-200 flex items-center justify-center
+                                       text-ink-500 hover:border-ink-900 hover:text-ink-900 disabled:opacity-40 transition-colors"
                           >
-                            <Plus size={10} />
+                            <Plus size={12} />
                           </button>
+                          {item.quantity >= item.maxStock && (
+                            <span className="text-[11px] text-ink-500 ml-1">máx. {item.maxStock}</span>
+                          )}
                         </div>
-                        {item.quantity >= item.maxStock && (
-                          <span className="text-[10px] text-red-400">
-                            Máx: {item.maxStock}
-                          </span>
-                        )}
-                      </div>
 
-                      {/* Price with margin indicator */}
-                      <div className="flex flex-col items-end shrink-0 gap-0.5">
-                        <div className="flex items-center">
-                          <span className="text-xs text-ink-400 mr-0.5">₡</span>
-                          <MoneyInput
-                            value={String(item.sale_price)}
-                            onChange={(raw) => updateCartItem(item.tempId, "sale_price", Number(raw) || 0)}
-                            className="w-20 text-right text-xs border border-ink-200 rounded-md
-                                       px-2 py-1 outline-none focus:border-brand-primary transition"
-                          />
+                        <div className="flex flex-col items-end gap-0.5">
+                          <div className="flex items-center rounded-btn border border-ink-200 focus-within:border-ink-900 px-2 h-8">
+                            <span className="text-[12px] text-ink-400 mr-1">₡</span>
+                            <MoneyInput
+                              value={String(item.sale_price)}
+                              onChange={(raw) => updateCartItem(item.tempId, "sale_price", Number(raw) || 0)}
+                              className="w-[72px] text-right text-[13px] tnum outline-none bg-transparent"
+                            />
+                          </div>
+                          {margin !== null && (
+                            <p className={`text-[10.5px] font-semibold ${marginCls}`}>margen {margin.toFixed(0)}%</p>
+                          )}
                         </div>
-                        {(() => {
-                          const matchingProduct = products.find((prod) => prod.id === item.product_id);
-                          if (!matchingProduct || !matchingProduct.price_purchase) return null;
-                          const margin = ((item.sale_price - matchingProduct.price_purchase) / matchingProduct.price_purchase) * 100;
-                          const colorCls =
-                            margin < 0  ? "text-red-500"   :
-                            margin < 20 ? "text-amber-500" :
-                            margin < 40 ? "text-blue-500"  : "text-green-600";
-                          return (
-                            <p className={`text-[10px] font-semibold ${colorCls}`}>
-                              {margin.toFixed(0)}%
-                            </p>
-                          );
-                        })()}
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => removeCartItem(item.tempId)}
-                        className="text-ink-300 hover:text-red-400 transition-colors shrink-0 ml-0.5"
-                      >
-                        <X size={14} />
-                      </button>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
