@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabaseClient";
 import { NEW_BADGE_DAYS, STALE_SOLD_OUT_DAYS } from "../constants/domain";
 import type { FitType } from "../lib/fitType";
+import { isShoeProduct } from "../lib/sizes";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -151,6 +152,7 @@ interface RawProductWithVariantsRow {
   discount_percentage: number | null;
   product_images:   RawImageRow[];
   product_variants: Array<{ id: string; size: string; stock: number }>;
+  product_categories?: Array<{ categories: { slug: string } | null }>;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -447,6 +449,8 @@ export interface ProductWithVariants {
   price_purchase: number;
   image_url: string;
   variants: { id: string; size: string; stock: number }[];
+  /** Tenis: el envío solo puede ser por Correos. */
+  is_shoe: boolean;
 }
 
 export async function getProductsWithVariants(): Promise<ProductWithVariants[]> {
@@ -455,15 +459,16 @@ export async function getProductsWithVariants(): Promise<ProductWithVariants[]> 
     .select(`
       id, name, price_sale, price_purchase, discount_percentage,
       product_images ( image_url, is_primary, display_order ),
-      product_variants ( id, size, stock )
+      product_variants ( id, size, stock ),
+      product_categories ( categories ( slug ) )
     `)
     .eq("is_active", true)
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);
 
-  return (data ?? [])
-    .map((p: RawProductWithVariantsRow) => {
+  return ((data ?? []) as unknown as RawProductWithVariantsRow[])
+    .map((p) => {
       const images = [...(p.product_images ?? [])].sort((imgA, imgB) => {
         if (imgA.is_primary !== imgB.is_primary) return imgA.is_primary ? -1 : 1;
         return imgA.display_order - imgB.display_order;
@@ -475,6 +480,7 @@ export async function getProductsWithVariants(): Promise<ProductWithVariants[]> 
         discount_percentage: p.discount_percentage ?? 0,
         price_purchase: p.price_purchase ?? 0,
         image_url:      images[0]?.image_url ?? "",
+        is_shoe:        isShoeProduct((p.product_categories ?? []).map((pc) => pc.categories?.slug ?? "")),
         variants:       (p.product_variants ?? [])
           .filter((variant) => variant.stock > 0)
           .map((variant) => ({ id: variant.id, size: variant.size, stock: variant.stock })),

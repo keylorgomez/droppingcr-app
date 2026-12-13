@@ -1,4 +1,4 @@
-import { calculateShipping, cantonHasMensajero } from "../../config/shipping";
+import { calculateShipping, cantonHasMensajero, CORREOS_ONLY_REASON } from "../../config/shipping";
 import { CR_PROVINCES, getCantons, getDistricts } from "../../config/crLocations";
 import { cn } from "../../lib/utils";
 import { type ShippingForm } from "./useShippingForm";
@@ -38,7 +38,7 @@ export function ShippingFields({ form, errors }: ShippingFieldsProps) {
     deliveryType, setDeliveryType,
     province, canton, district,
     selectProvince, selectCanton, selectDistrict,
-    carrier, setCarrierChoice, availableCarriers,
+    carrier, setCarrierChoice, availableCarriers, correosOnly,
     trackingNumber, setTrackingNumber, showTracking,
     addressDetail, setAddressDetail, showDetail,
     shippingCost,
@@ -175,7 +175,9 @@ export function ShippingFields({ form, errors }: ShippingFieldsProps) {
                     </span>
                   </div>
                   <p className="text-[11px] text-ink-400 px-1">
-                    {!cantonHasMensajero(canton)
+                    {correosOnly
+                      ? CORREOS_ONLY_REASON
+                      : !cantonHasMensajero(canton)
                       ? "Cantón fuera de cobertura del mensajero — solo Correos CR."
                       : district
                         ? "Distrito fuera de cobertura del mensajero — solo Correos CR."

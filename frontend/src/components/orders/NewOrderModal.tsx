@@ -51,6 +51,7 @@ interface CartItem {
   sale_price:   number;
   image_url:    string;
   maxStock:     number;
+  is_shoe:      boolean;
 }
 
 // ── Props ──────────────────────────────────────────────────────────────────
@@ -112,7 +113,7 @@ export default function NewOrderModal({ onClose, initialCart }: NewOrderModalPro
   const [pickerProduct, setPickerProduct] = useState<ProductWithVariants | null>(null);
 
   // Shipping
-  const shipping = useShippingForm();
+  const shipping = useShippingForm(cartItems.some((item) => item.is_shoe));
   const { shippingMethod, shippingCost } = shipping;
   const [shippingErrors, setShippingErrors] = useState<Record<string, string>>({});
 
@@ -163,6 +164,7 @@ export default function NewOrderModal({ onClose, initialCart }: NewOrderModalPro
         sale_price:   discountedPrice(product.price_sale, product.discount_percentage),
         image_url:    product.image_url,
         maxStock:     variant.stock,
+        is_shoe:      product.is_shoe,
       });
     }
     setCartItems(loaded);
@@ -220,6 +222,7 @@ export default function NewOrderModal({ onClose, initialCart }: NewOrderModalPro
         sale_price:   discountedPrice(product.price_sale, product.discount_percentage),
         image_url:    product.image_url,
         maxStock:     variant.stock,
+        is_shoe:      product.is_shoe,
       },
     ]);
     setPickerProduct(null);

@@ -516,6 +516,14 @@ el scroll. Los chips de equipo (`FOOTBALL_TEAMS`) solo escriben en el buscador.
 **`public_delivered_count()` es la única función ejecutable por `anon` a propósito**:
 devuelve solo un número para la prueba social del inicio, ningún dato de cliente.
 
+**Reglas de envío y pago (`config/shipping.ts`)**
+- Tenis en el pedido (categoría `tenis`, `isShoeProduct()`) → **solo Correos**: el
+  mensajero no los lleva. Aplica a todo el pedido aunque traiga más cosas, en el
+  carrito y en las ventas del admin (`useShippingForm(correosOnly)`).
+- `paymentRules()`: Correos **no** admite contra entrega; mensajero sí, pero el envío
+  (₡2,500) se adelanta por SINPE; entrega personal en Grecia, contra entrega sin adelanto.
+- Atenas **no** es GAM para Correos (cobra ₡3,500).
+
 **Badge "NUEVO"**
 - Se activa con el check al publicar y **expira solo a los 30 días** (`NEW_BADGE_DAYS`),
   leyendo `new_since`. No hay cron: el cálculo es en el cliente

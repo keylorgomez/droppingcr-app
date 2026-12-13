@@ -78,6 +78,11 @@ export type ProductSizeKind = "ropa" | "calzado" | "unica";
 const SHOE_CATEGORIES   = ["tenis"];
 const ONESIZE_CATEGORIES = ["gorras", "medias", "panoletas", "bolsos", "lentes", "balones"];
 
+/** ¿Es un par de tenis? Define tallas de calzado y que solo viaje por Correos. */
+export function isShoeProduct(categorySlugs: string[]): boolean {
+  return categorySlugs.some((slug) => SHOE_CATEGORIES.includes(slug));
+}
+
 export function productSizeKind(categorySlugs: string[]): ProductSizeKind {
   if (categorySlugs.some((slug) => SHOE_CATEGORIES.includes(slug)))   return "calzado";
   // Fútbol mezcla camisetas, balones y tacos: no define el tipo por sí sola.

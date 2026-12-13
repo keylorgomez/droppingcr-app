@@ -75,7 +75,7 @@ describe("periodos", () => {
 
 import { shippingQuote, EMPTY_SHIPPING } from "../lib/shippingQuote";
 import { sizeKind } from "../lib/sizes";
-import { SHIPPING_RATES } from "../config/shipping";
+import { SHIPPING_RATES, getAvailableCarriers, paymentRules } from "../config/shipping";
 
 describe("envío en el carrito", () => {
   it("sin distrito no hay cotización", () => {
@@ -141,5 +141,23 @@ describe("montos en formularios", () => {
     for (const raw of ["0", "5", "1000", "18500", "917376.97", "1000000"]) {
       expect(cleanAmount(displayAmount(raw))).toBe(raw);
     }
+  });
+});
+
+describe("reglas de envío y pago", () => {
+  it("Atenas va como fuera del GAM por Correos (₡3,500)", () => {
+    const q = shippingQuote({ province: "Alajuela", canton: "Atenas", district: "Atenas", carrier: null });
+    expect(q?.cost).toBe(SHIPPING_RATES.CORREOS_FUERA_GAM);
+  });
+  it("con tenis, aunque haya mensajero en la zona, va por Correos", () => {
+    const zona = { province: "San José", canton: "Escazú", district: "San Rafael", carrier: "mensajero" as const };
+    expect(shippingQuote(zona)?.kind).toBe("mensajero");
+    expect(shippingQuote(zona, true)?.kind).toBe("correos");
+    expect(getAvailableCarriers("Escazú", "San Rafael", true)).toEqual(["correos"]);
+  });
+  it("Correos no admite contra entrega; mensajero sí, adelantando el envío", () => {
+    expect(paymentRules("correos").cashOnDelivery).toBe(false);
+    expect(paymentRules("mensajero")).toEqual({ cashOnDelivery: true, advance: SHIPPING_RATES.MENSAJERO });
+    expect(paymentRules("personal")).toEqual({ cashOnDelivery: true, advance: 0 });
   });
 });

@@ -10,7 +10,9 @@ import { useCart } from "../context/CartContext";
 import { getLiveStocks } from "../services/cartService";
 import { cn } from "../lib/utils";
 import { STORE_WHATSAPP, SITE_URL, ROUTES } from "../constants/app";
-import { SHIPPING_RATES } from "../config/shipping";
+import { SHIPPING_RATES, paymentRules } from "../config/shipping";
+import { useCatalogProducts } from "../hooks/useCatalogProducts";
+import { isShoeProduct } from "../lib/sizes";
 import { encodeCartLink, CART_LINK_PARAM } from "../lib/cartLink";
 import { SINPE_MOVIL } from "../config/payments";
 import WhatsAppIcon from "../components/ui/WhatsAppIcon";
@@ -223,7 +225,19 @@ export default function CartPage() {
     setShippingState(next);
     try { localStorage.setItem("dropping:cart-shipping", JSON.stringify(next)); } catch { /* sin almacenamiento */ }
   }
-  const quote = shippingQuote(shipping);
+  // Tenis en el carrito → solo Correos. Las categorías salen del catálogo ya
+  // cacheado; el ítem del carrito solo guarda el producto.
+  const { data: catalog = [] } = useCatalogProducts();
+  const correosOnly = items.some((item) => {
+    const product = catalog.find((p) => p.id === item.product_id);
+    return !!product && isShoeProduct(product.categories.map((c) => c.slug));
+  });
+  const quote = shippingQuote(shipping, correosOnly);
+  const payRules = paymentRules(quote?.kind ?? null);
+  const minShipping = correosOnly ? SHIPPING_RATES.CORREOS_GAM : MIN_SHIPPING;
+  // "Contra entrega" elegido antes de pasar a Correos deja de valer.
+  const effectivePay = payMethod === "Contra entrega" && !payRules.cashOnDelivery ? "" : payMethod;
+  const payOptions = ["SINPE Móvil", "Transferencia", ...(payRules.cashOnDelivery ? ["Contra entrega"] : [])];
 
   // Aviso cuando algo del carrito se vende mientras la persona está acá
   // (el stock llega en vivo). Una vez por cambio: cerrar no lo vuelve a abrir.
@@ -256,8 +270,8 @@ export default function CartPage() {
       province: shipping.province,
       canton:   shipping.canton,
       district: shipping.district,
-      carrier:  shipping.carrier,
-      payment:  payMethod,
+      carrier:  correosOnly ? "correos" : shipping.carrier,
+      payment:  effectivePay,
     })}`;
     const lines = validItems.map(
       (i) => `• ${i.product_name} — Talla ${i.variant_size} x${i.quantity} — ₡${(i.price * i.quantity).toLocaleString("en-US")}\n  ${SITE_URL}${ROUTES.PRODUCT(i.slug)}`
@@ -275,7 +289,10 @@ export default function CartPage() {
       lines.join("\n") +
       `\n\n${totals}\n\n` +
       `Envío a: ${where}\n` +
-      `Pago con: ${payMethod || "(SINPE / transferencia / contra entrega)"}` +
+      `Pago con: ${effectivePay || (payRules.cashOnDelivery ? "(SINPE / transferencia / contra entrega)" : "(SINPE / transferencia)")}` +
+      (effectivePay === "Contra entrega" && payRules.advance > 0
+        ? `\nAdelanto del envío por SINPE: ${money(payRules.advance)} · Al recibir: ${money(validSubtotal)}`
+        : "") +
       `\n\nCódigo de pedido (para la tienda): ${orderLink}`
     );
   }
@@ -379,10 +396,10 @@ export default function CartPage() {
                       <Truck size={14} className="text-ink-400" strokeWidth={1.8} />
                       ¿A dónde lo enviamos?
                     </div>
-                    <ShippingPicker value={shipping} onChange={setShipping} />
+                    <ShippingPicker value={shipping} onChange={setShipping} correosOnly={correosOnly} />
                     {!quote && (
                       <p className="text-[11.5px] text-ink-500 leading-relaxed">
-                        Mensajero ₡{SHIPPING_RATES.MENSAJERO.toLocaleString("en-US")} · Correos GAM ₡{SHIPPING_RATES.CORREOS_GAM.toLocaleString("en-US")} · Fuera del GAM ₡{SHIPPING_RATES.CORREOS_FUERA_GAM.toLocaleString("en-US")} · Grecia gratis
+                        {!correosOnly && <>Mensajero ₡{SHIPPING_RATES.MENSAJERO.toLocaleString("en-US")} · </>}Correos GAM ₡{SHIPPING_RATES.CORREOS_GAM.toLocaleString("en-US")} · Fuera del GAM ₡{SHIPPING_RATES.CORREOS_FUERA_GAM.toLocaleString("en-US")} · Grecia gratis
                       </p>
                     )}
                   </div>
@@ -393,10 +410,10 @@ export default function CartPage() {
                     <div className="flex items-baseline justify-between text-sm border-t border-ink-100 pt-2">
                       <span className="flex flex-col">
                         <span className="text-ink-900 font-medium">Total estimado</span>
-                        <span className="text-[11.5px] text-ink-500">Con envío desde ₡{MIN_SHIPPING.toLocaleString("en-US")} · se ajusta al elegir zona</span>
+                        <span className="text-[11.5px] text-ink-500">Con envío desde ₡{minShipping.toLocaleString("en-US")} · se ajusta al elegir zona</span>
                       </span>
                       <span className="font-bold text-ink-900 text-lg tnum">
-                        ₡{(subtotal + MIN_SHIPPING).toLocaleString("en-US")}
+                        ₡{(subtotal + minShipping).toLocaleString("en-US")}
                       </span>
                     </div>
                   )}
@@ -421,24 +438,33 @@ export default function CartPage() {
                   {/* Forma de pago */}
                   <div className="flex flex-col gap-2 pt-1">
                     <p className="text-[12px] font-medium text-ink-700">¿Cómo vas a pagar?</p>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {["SINPE Móvil", "Transferencia", "Contra entrega"].map((m) => (
+                    <div className={cn("grid gap-1.5", payOptions.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+                      {payOptions.map((m) => (
                         <button
                           key={m}
                           type="button"
-                          onClick={() => setPayMethod(payMethod === m ? "" : m)}
-                          aria-pressed={payMethod === m}
+                          onClick={() => setPayMethod(effectivePay === m ? "" : m)}
+                          aria-pressed={effectivePay === m}
                           className={cn(
                             "min-h-11 rounded-btn border px-1.5 text-[11.5px] leading-tight transition-colors",
-                            payMethod === m ? "bg-ink-900 text-bone border-ink-900" : "border-ink-200 text-ink-700 hover:border-ink-900"
+                            effectivePay === m ? "bg-ink-900 text-bone border-ink-900" : "border-ink-200 text-ink-700 hover:border-ink-900"
                           )}
                         >
                           {m}
                         </button>
                       ))}
                     </div>
-                    {payMethod === "SINPE Móvil" && (
+                    {effectivePay === "SINPE Móvil" && (
                       <p className="text-[11px] text-ink-500">SINPE Móvil al {SINPE_MOVIL.phone}. Te confirmamos el pago por WhatsApp.</p>
+                    )}
+                    {effectivePay === "Contra entrega" && payRules.advance > 0 && (
+                      <p className="text-[12px] text-ink-900 font-medium leading-relaxed">
+                        Contra entrega: adelantás el envío (₡{payRules.advance.toLocaleString("en-US")}) por SINPE Móvil
+                        al {SINPE_MOVIL.phone} y el resto (₡{subtotal.toLocaleString("en-US")}) lo pagás al recibir.
+                      </p>
+                    )}
+                    {quote?.kind === "correos" && (
+                      <p className="text-[11px] text-ink-500">Por Correos de CR el pago va por adelantado: no hay contra entrega.</p>
                     )}
                   </div>
                 </div>

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Package, PackagePlus, Pencil, Search, X, RotateCw, ShoppingBag, Copy } from "lucide-react";
 import SaleModal from "../../components/products/SaleModal";
+import { isShoeProduct } from "../../lib/sizes";
 import Header from "../../components/ui/Header";
 import { useToast } from "../../components/ui/Toast";
 import {
@@ -557,6 +558,7 @@ export default function ProductsPage() {
           pricePurchase={sellingProduct.price_purchase}
           discountPercentage={sellingProduct.discount_percentage ?? 0}
           variants={sellingProduct.variants}
+          correosOnly={isShoeProduct(sellingProduct.categories.map((category) => category.slug))}
           onClose={() => setSellingId(null)}
           onSuccess={() => {
             setSellingId(null);

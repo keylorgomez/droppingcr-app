@@ -20,8 +20,8 @@ export const GAM_CANTONS = new Set<string>([
   "San José", "Escazú", "Desamparados", "Aserrí", "Mora", "Goicoechea",
   "Santa Ana", "Alajuelita", "Vásquez de Coronado", "Tibás", "Moravia",
   "Montes de Oca", "Curridabat",
-  // Alajuela
-  "Alajuela", "Atenas", "Poás", "San Mateo",
+  // Alajuela. Atenas NO: Correos lo cobra como fuera del GAM (₡3,500).
+  "Alajuela", "Poás", "San Mateo",
   // Heredia
   "Heredia", "Barva", "Santo Domingo", "Santa Bárbara", "San Rafael",
   "San Isidro", "Belén", "Flores", "San Pablo",
@@ -108,8 +108,9 @@ export function isMensajeroCovered(canton: string, district: string): boolean {
  * - Covered by ABM       → ["mensajero", "correos"]
  * - Anywhere else        → ["correos"]
  */
-export function getAvailableCarriers(canton: string, district: string): Carrier[] {
+export function getAvailableCarriers(canton: string, district: string, correosOnly = false): Carrier[] {
   if (canton === "Grecia") return [];
+  if (correosOnly) return ["correos"];
   return isMensajeroCovered(canton, district) ? ["mensajero", "correos"] : ["correos"];
 }
 
@@ -117,9 +118,27 @@ export function getAvailableCarriers(canton: string, district: string): Carrier[
  * Default carrier for a canton + district.
  * Covered → mensajero (cheapest option). Otherwise → correos (only option).
  */
-export function getDefaultCarrier(canton: string, district: string): Carrier {
+export function getDefaultCarrier(canton: string, district: string, correosOnly = false): Carrier {
+  if (correosOnly) return "correos";
   return isMensajeroCovered(canton, district) ? "mensajero" : "correos";
 }
+
+// ── Reglas de pago según el envío ──────────────────────────────────────────
+// - Correos de CR no cobra por nosotros: no hay contra entrega.
+// - Mensajero sí cobra la prenda al entregar, pero el envío (₡2,500) se
+//   adelanta por SINPE: si el cliente no recibe, ese viaje ya se pagó.
+// - Entrega personal en Grecia: contra entrega sin adelanto.
+
+export type DeliveryKind = Carrier | "personal";
+
+export function paymentRules(kind: DeliveryKind | null): { cashOnDelivery: boolean; advance: number } {
+  if (kind === "correos")   return { cashOnDelivery: false, advance: 0 };
+  if (kind === "mensajero") return { cashOnDelivery: true,  advance: SHIPPING_RATES.MENSAJERO };
+  return { cashOnDelivery: true, advance: 0 };
+}
+
+/** Los tenis no caben en la moto del mensajero: con un par en el pedido, todo va por Correos. */
+export const CORREOS_ONLY_REASON = "Los tenis van solo por Correos de CR: el mensajero no los lleva por el tamaño de la caja.";
 
 /**
  * Core shipping calculator.

@@ -1,5 +1,5 @@
 import { CR_PROVINCES, getCantons, getDistricts } from "../../config/crLocations";
-import { getAvailableCarriers, getDefaultCarrier, calculateShipping } from "../../config/shipping";
+import { getAvailableCarriers, getDefaultCarrier, calculateShipping, CORREOS_ONLY_REASON } from "../../config/shipping";
 import { CARRIER_LABEL, type ShippingChoice } from "../../lib/shippingQuote";
 import { cn } from "../../lib/utils";
 
@@ -15,14 +15,22 @@ const selectCls =
 export default function ShippingPicker({
   value,
   onChange,
+  correosOnly = false,
 }: {
   value: ShippingChoice;
   onChange: (next: ShippingChoice) => void;
+  /** Hay tenis en el pedido: solo Correos de CR. */
+  correosOnly?: boolean;
 }) {
   const cantons   = value.province ? getCantons(value.province) : [];
   const districts = value.province && value.canton ? getDistricts(value.province, value.canton) : [];
-  const carriers  = value.canton && value.district ? getAvailableCarriers(value.canton, value.district) : [];
-  const carrier   = value.carrier ?? (value.canton && value.district ? getDefaultCarrier(value.canton, value.district) : null);
+  const carriers  = value.canton && value.district ? getAvailableCarriers(value.canton, value.district, correosOnly) : [];
+  const carrier   = correosOnly
+    ? "correos"
+    : value.carrier ?? (value.canton && value.district ? getDefaultCarrier(value.canton, value.district) : null);
+  // Avisar solo donde el mensajero sí llegaría: en el resto no cambia nada.
+  const lostMensajero = correosOnly && !!value.district && value.canton !== "Grecia"
+    && getAvailableCarriers(value.canton, value.district).includes("mensajero");
 
   return (
     <div className="flex flex-col gap-2">
@@ -57,6 +65,10 @@ export default function ShippingPicker({
           {districts.map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
       </div>
+
+      {lostMensajero && (
+        <p className="text-[11.5px] text-ink-600 leading-relaxed">{CORREOS_ONLY_REASON}</p>
+      )}
 
       {carriers.length > 1 && (
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Forma de envío">

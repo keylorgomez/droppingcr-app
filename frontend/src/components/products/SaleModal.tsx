@@ -36,6 +36,8 @@ export interface SaleModalProps {
   variants:           ProductVariant[];
   onClose:            () => void;
   onSuccess:          () => void;
+  /** Es un par de tenis: solo se envía por Correos. */
+  correosOnly?:       boolean;
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
@@ -48,6 +50,7 @@ export default function SaleModal({
   variants,
   onClose,
   onSuccess,
+  correosOnly = false,
 }: SaleModalProps) {
   const effectivePrice    = discountPercentage > 0
     ? discountedPrice(priceSale, discountPercentage)
@@ -76,7 +79,7 @@ export default function SaleModal({
   const [saleConfirmed,     setSaleConfirmed]     = useState(false);
   const [confirmedSaleData, setConfirmedSaleData] = useState<{ name: string; phone: string } | null>(null);
 
-  const shipping = useShippingForm();
+  const shipping = useShippingForm(correosOnly);
   const { shippingMethod, shippingCost } = shipping;
 
   // Auto-fill the name from a matching profile / past sale when the phone is complete.

@@ -14,7 +14,8 @@ type DeliveryType = "personal" | "envio";
 
 // ── State hook ─────────────────────────────────────────────────────────────
 
-export function useShippingForm() {
+/** `correosOnly`: hay tenis en la venta y el mensajero no los lleva. */
+export function useShippingForm(correosOnly = false) {
   const [deliveryType,   setDeliveryType]   = useState<DeliveryType>("personal");
   const [province,       setProvince]       = useState("");
   const [canton,         setCanton]         = useState("");
@@ -23,7 +24,7 @@ export function useShippingForm() {
   const [trackingNumber, setTrackingNumber] = useState("");
   const [addressDetail,  setAddressDetail]  = useState("");
 
-  const availableCarriers: Carrier[] = canton ? getAvailableCarriers(canton, district) : [];
+  const availableCarriers: Carrier[] = canton ? getAvailableCarriers(canton, district, correosOnly) : [];
   // Mensajero may have been picked before the district was changed to one outside coverage.
   const carrier: Carrier = availableCarriers.includes(carrierChoice) ? carrierChoice : "correos";
 
@@ -68,6 +69,7 @@ export function useShippingForm() {
   }
 
   return {
+    correosOnly,
     deliveryType, setDeliveryType,
     province, canton, district,
     selectProvince, selectCanton, selectDistrict,

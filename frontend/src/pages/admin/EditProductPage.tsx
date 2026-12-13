@@ -24,6 +24,7 @@ import InstagramPublishModal   from "../../components/products/InstagramPublishM
 import { buildInstagramCaption } from "../../services/instagramService";
 import { QUERY_KEYS } from "../../constants/queryKeys";
 import { descriptionTemplate } from "../../lib/productCopy";
+import { isShoeProduct } from "../../lib/sizes";
 import { NEW_BADGE_DAYS } from "../../constants/domain";
 
 // ── Shared styles ──────────────────────────────────────────────────────────
@@ -331,6 +332,7 @@ export default function EditProductPage() {
           pricePurchase={product.price_purchase}
           discountPercentage={product.discount_percentage ?? 0}
           variants={product.variants}
+          correosOnly={isShoeProduct(product.categories.map((category) => category.slug))}
           onClose={() => setSaleOpen(false)}
           onSuccess={() => {
             setSaleOpen(false);
