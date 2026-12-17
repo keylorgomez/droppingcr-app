@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useCatalogProducts } from "../../hooks/useCatalogProducts";
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
-import { X, Settings2, CreditCard, Receipt, Coins, ShoppingBag, Printer, LayoutDashboard, Package, PackageSearch, ClipboardList } from "lucide-react";
+import { X, Settings2, CreditCard, Receipt, Coins, ShoppingBag, Printer, LayoutDashboard, Package, PackageSearch, ClipboardList, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { isBackoffice, isOwner } from "../../lib/roles";
 import { cn } from "../../lib/utils";
@@ -27,6 +27,7 @@ const adminLinks = [
   { label: "Gastos",            icon: ShoppingBag,     href: "/admin/gastos"       },
   { label: "Ganancias",         icon: Coins,           href: "/admin/ganancias", ownerOnly: true },
   { label: "Categorías",        icon: Settings2,       href: "/admin/categories"   },
+  { label: "Equipo",            icon: Users,           href: "/admin/equipo", ownerOnly: true },
 ];
 
 export default function Sidebar({ open, onClose }: SidebarProps) {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HandCoins, Loader2, X } from "lucide-react";
 import MoneyInput from "../ui/MoneyInput";
@@ -102,7 +103,6 @@ export default function CollaboratorsSection() {
   });
 
   if (collaborators.length === 0) return null;
-  const nameById = new Map(collaborators.map((c) => [c.id, c.name]));
 
   return (
     <section className="rounded-card border border-ink-200 bg-white p-4 mb-6 flex flex-col gap-3">
@@ -111,7 +111,8 @@ export default function CollaboratorsSection() {
           <HandCoins size={14} strokeWidth={2} /> Colaboradores
         </h2>
         <p className="text-[12px] text-ink-400 mt-1">
-          Ayudan a veces y no entran al reparto. Lo que se les paga va a gastos operativos.
+          Ayudan a veces y no entran al reparto. Lo que se les paga va a gastos operativos.{" "}
+          <Link to="/admin/equipo" className="underline underline-offset-2 text-ink-600 hover:text-ink-900">Agregar o quitar</Link>
         </p>
       </div>
 
@@ -147,7 +148,7 @@ export default function CollaboratorsSection() {
               <div key={p.id} className="flex items-center justify-between gap-3 py-2 text-[12.5px]">
                 <div className="min-w-0">
                   <p className="text-ink-700 truncate">
-                    {nameById.get(p.collaborator_id) ?? "Colaborador"} · {formatDate(p.paid_at)}
+                    {p.collaborator_name} · {formatDate(p.paid_at)}
                   </p>
                   {p.note && <p className="text-ink-400 truncate">{p.note}</p>}
                 </div>

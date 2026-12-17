@@ -304,6 +304,11 @@ crea un gasto `operating` categoría "Colaboración" con `expenses.collaborator_
 y su pago, en una transacción. Baja la utilidad antes del reparto; él ve su
 historial en su perfil. No cuenta en "por admin".
 
+**Equipo (`/admin/equipo`, solo dueños)**: agregar o quitar colaboradores por
+correo con `set_collaborator()` (la cuenta tiene que existir). Quitar = vuelve a
+`customer`; sus pagos quedan en el historial con su nombre. Los socios (`admin`)
+no se agregan ni se quitan desde la app, a propósito.
+
 La protección de rutas admin se hace en `App.tsx` con `<AdminRoute>`. Supabase RLS asegura que aunque alguien manipule el cliente, no pueda leer datos que no le corresponden.
 
 ---

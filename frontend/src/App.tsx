@@ -30,6 +30,7 @@ const OrdersPage        = lazy(() => import("./pages/admin/OrdersPage"));
 const Dashboard         = lazy(() => import("./pages/admin/Dashboard"));
 const PaymentsPage      = lazy(() => import("./pages/admin/PaymentsPage"));
 const PayoutsPage       = lazy(() => import("./pages/admin/PayoutsPage"));
+const TeamPage          = lazy(() => import("./pages/admin/TeamPage"));
 const ExpensesPage      = lazy(() => import("./pages/admin/ExpensesPage"));
 const LabelsPage        = lazy(() => import("./pages/admin/LabelsPage"));
 const SpecialOrdersPage = lazy(() => import("./pages/admin/SpecialOrdersPage"));
@@ -122,6 +123,7 @@ export default function App() {
                 <Route path="/admin/dashboard"         element={<AdminRoute><Dashboard /></AdminRoute>} />
                 <Route path="/admin/movimientos"       element={<AdminRoute><PaymentsPage /></AdminRoute>} />
                 <Route path="/admin/ganancias"         element={<OwnerRoute><PayoutsPage /></OwnerRoute>} />
+                <Route path="/admin/equipo"            element={<OwnerRoute><TeamPage /></OwnerRoute>} />
                 <Route path="/admin/gastos"            element={<AdminRoute><ExpensesPage /></AdminRoute>} />
                 <Route path="/admin/etiquetas"         element={<AdminRoute><LabelsPage /></AdminRoute>} />
                 <Route path="/admin/encargos"          element={<AdminRoute><SpecialOrdersPage /></AdminRoute>} />

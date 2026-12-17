@@ -38,6 +38,7 @@ export const QUERY_KEYS = {
   ADMIN_USERS:          ["admin-users"]            as const,
   TOTAL_DISTRIBUTED:    ["finance", "distributed"] as const,
   COLLABORATORS:        ["finance", "collaborators"] as const,
+  TEAM:                 ["finance", "team"]        as const,
   COLLABORATOR_PAYMENTS: (collaboratorId: string) => ["finance", "collaborator-payments", collaboratorId] as const,
 
   // ── Dashboard / finanzas ──────────────────────────────────────────────────

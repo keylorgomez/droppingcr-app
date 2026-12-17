@@ -16,6 +16,8 @@ export interface Collaborator {
 export interface CollaboratorPayment {
   id:              string;
   collaborator_id: string;
+  /** Va con el pago: si a la persona se le quitó el acceso, igual se sabe a quién se le pagó. */
+  collaborator_name: string;
   amount:          number;
   note:            string | null;
   paid_at:         string;
@@ -36,7 +38,10 @@ interface RawCollaboratorPaymentRow {
   amount:  number;
   note:    string | null;
   paid_at: string;
-  expense: { collaborator_id: string } | null;
+  expense: {
+    collaborator_id: string;
+    collaborator:    { first_name: string | null; last_name: string | null } | null;
+  } | null;
 }
 
 export async function getCollaborators(): Promise<Collaborator[]> {
@@ -66,7 +71,7 @@ export async function payCollaborator(collaboratorId: string, amount: number, no
 export async function getCollaboratorPayments(collaboratorId?: string): Promise<CollaboratorPayment[]> {
   let query = supabase
     .from("expense_payments")
-    .select("id, amount, note, paid_at, expense:expenses!inner ( collaborator_id )")
+    .select("id, amount, note, paid_at, expense:expenses!inner ( collaborator_id, collaborator:profiles!collaborator_id ( first_name, last_name ) )")
     .not("expense.collaborator_id", "is", null)
     .order("paid_at", { ascending: false });
   if (collaboratorId) query = query.eq("expense.collaborator_id", collaboratorId);
@@ -76,6 +81,8 @@ export async function getCollaboratorPayments(collaboratorId?: string): Promise<
   return (data as unknown as RawCollaboratorPaymentRow[]).map((p) => ({
     id:              p.id,
     collaborator_id: p.expense?.collaborator_id ?? "",
+    collaborator_name:
+      `${p.expense?.collaborator?.first_name ?? ""} ${p.expense?.collaborator?.last_name ?? ""}`.trim() || "Colaborador",
     amount:          p.amount,
     note:            p.note ?? null,
     paid_at:         p.paid_at,
