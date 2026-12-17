@@ -1,7 +1,7 @@
 import { supabase } from "../lib/supabaseClient";
 import { NEW_BADGE_DAYS, STALE_SOLD_OUT_DAYS } from "../constants/domain";
 import type { FitType } from "../lib/fitType";
-import { isShoeProduct } from "../lib/sizes";
+import { isShoeProduct, compareSizes } from "../lib/sizes";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -212,13 +212,15 @@ export async function getProducts(includeHidden = false): Promise<CatalogProduct
       (sum, variant) => sum + variant.stock, 0
     );
     const anyReserved = (p.product_variants ?? []).some((variant) => variant.is_reserved);
+    // De menor a mayor (S · M · L · XL): en la base vienen en el orden en que
+    // se cargaron, y la tarjeta mostraba "XL · L · M · S".
     const sizes: string[] = [
       ...new Set<string>(
         (p.product_variants ?? [])
           .filter((variant) => variant.stock > 0)
           .map((variant) => variant.size)
       ),
-    ];
+    ].sort(compareSizes);
     const productCategories = (p.product_categories ?? [])
       .map((pc) => pc.categories)
       .filter(Boolean)
