@@ -25,6 +25,7 @@ import { cn } from "../../lib/utils";
 import { discountedPrice } from "../../lib/formatters";
 import { descriptionTemplate } from "../../lib/productCopy";
 import { NEW_BADGE_DAYS } from "../../constants/domain";
+import { isBackoffice, isOwner } from "../../lib/roles";
 
 // ── Slug helper ────────────────────────────────────────────────────────────
 
@@ -215,7 +216,7 @@ export default function ProductFormPage() {
 
   // ── Redirect non-admins ────────────────────────────────────────────────
   useEffect(() => {
-    if (!authLoading && (!user || user.role !== "admin")) navigate("/", { replace: true });
+    if (!authLoading && (!user || !isBackoffice(user))) navigate("/", { replace: true });
   }, [user, authLoading, navigate]);
 
   // ── Remote data ────────────────────────────────────────────────────────
@@ -617,7 +618,7 @@ export default function ProductFormPage() {
               const cost        = Number(pricePurchase);
               const sale        = Number(priceSale);
               const disc        = Number(discount) || 0;
-              if (!cost || !sale) return null;
+              if (!isOwner(user) || !cost || !sale) return null;
 
               const effectiveSale   = discountedPrice(sale, disc);
               const profit          = sale - cost;

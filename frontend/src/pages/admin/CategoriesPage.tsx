@@ -9,6 +9,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ui/Toast";
 import Header from "../../components/ui/Header";
 import { QUERY_KEYS } from "../../constants/queryKeys";
+import { isBackoffice } from "../../lib/roles";
 
 const inputCls =
   "w-full rounded-xl border border-ink-200 px-4 py-2.5 text-sm text-brand-dark " +
@@ -22,7 +23,7 @@ export default function CategoriesPage() {
   const queryClient   = useQueryClient();
 
   useEffect(() => {
-    if (!authLoading && (!user || user.role !== "admin")) navigate("/", { replace: true });
+    if (!authLoading && (!user || !isBackoffice(user))) navigate("/", { replace: true });
   }, [user, authLoading, navigate]);
 
   // ── Create form ────────────────────────────────────────────────────────

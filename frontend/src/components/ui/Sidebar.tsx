@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { X, Settings2, CreditCard, Receipt, Coins, ShoppingBag, Printer, LayoutDashboard, Package, PackageSearch, ClipboardList } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { isBackoffice, isOwner } from "../../lib/roles";
 import { cn } from "../../lib/utils";
 import { ROUTES } from "../../constants/app";
 import Logo from "./Logo";
@@ -24,13 +25,13 @@ const adminLinks = [
   { label: "Etiquetas",         icon: Printer,         href: "/admin/etiquetas"    },
   { label: "Movimientos",       icon: Receipt,         href: "/admin/movimientos"  },
   { label: "Gastos",            icon: ShoppingBag,     href: "/admin/gastos"       },
-  { label: "Ganancias",         icon: Coins,           href: "/admin/ganancias"    },
+  { label: "Ganancias",         icon: Coins,           href: "/admin/ganancias", ownerOnly: true },
   { label: "Categorías",        icon: Settings2,       href: "/admin/categories"   },
 ];
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
   const { user }       = useAuth();
-  const isAdmin        = user?.role === "admin";
+  const isAdmin        = isBackoffice(user);
   const navigate       = useNavigate();
   const [searchParams] = useSearchParams();
   const { pathname }   = useLocation();
@@ -173,7 +174,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                 <div className="mt-auto px-6 pb-8 pt-10">
                   <div className="border-t border-bone/12 pt-6">
                     <p className="type-eyebrow text-bone/35 pb-4">Administración</p>
-                    {adminLinks.map(({ label, icon: Icon, href }) => (
+                    {adminLinks.filter((l) => !l.ownerOnly || isOwner(user)).map(({ label, icon: Icon, href }) => (
                       <button
                         key={label}
                         onClick={() => { onClose(); navigate(href); }}

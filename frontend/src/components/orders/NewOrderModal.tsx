@@ -27,6 +27,7 @@ import { cn } from "../../lib/utils";
 import { QUERY_KEYS } from "../../constants/queryKeys";
 import { getDefaultCarrier } from "../../config/shipping";
 import type { CartLink } from "../../lib/cartLink";
+import { useIsOwner } from "../../hooks/useIsOwner";
 
 // ── Shared style ───────────────────────────────────────────────────────────
 
@@ -65,6 +66,7 @@ interface NewOrderModalProps {
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function NewOrderModal({ onClose, initialCart }: NewOrderModalProps) {
+  const owner = useIsOwner();
   // Un id por intento de pedido; se renueva al registrar.
   const requestId = useRef(crypto.randomUUID());
   const { showToast } = useToast();
@@ -454,7 +456,7 @@ export default function NewOrderModal({ onClose, initialCart }: NewOrderModalPro
                   const sizeOptions = (product?.variants ?? []).filter(
                     (variant) => variant.id === item.variant_id || variant.stock > 0
                   );
-                  const margin = product?.price_purchase
+                  const margin = owner && product?.price_purchase
                     ? ((item.sale_price - product.price_purchase) / product.price_purchase) * 100
                     : null;
                   const marginCls =

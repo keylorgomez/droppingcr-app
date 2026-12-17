@@ -27,6 +27,7 @@ import {
 } from "../../services/specialOrdersService";
 import CopyButton from "../../components/ui/CopyButton";
 import { phoneForCopy } from "../../lib/clipboard";
+import { useIsOwner } from "../../hooks/useIsOwner";
 
 const inputCls =
   "w-full rounded-xl border border-ink-200 px-4 py-2.5 text-sm text-brand-dark placeholder:text-ink-300 " +
@@ -227,6 +228,7 @@ function EditModal({ order, onClose, onSaved }: { order: SpecialOrder; onClose: 
   const priceValue = parseAmount(price);
   const costValue  = cost ? parseAmount(cost) : null;
   const profit     = costValue !== null && priceValue > 0 ? priceValue - costValue : null;
+  const owner      = useIsOwner();
 
   const mutation = useMutation({
     mutationFn: () => updateSpecialOrder(order.id, {
@@ -269,7 +271,7 @@ function EditModal({ order, onClose, onSaved }: { order: SpecialOrder; onClose: 
             <MoneyInput value={cost} onChange={setCost} placeholder="Opcional" className={inputCls} />
           </Field>
         </div>
-        {profit !== null && (
+        {owner && profit !== null && (
           <p className={cn("text-[12px] -mt-1", profit >= 0 ? "text-green-600" : "text-red-500")}>
             Ganancia proyectada: {fmt(profit)}
             {profit < 0 && " · ¿quedaron invertidos el precio y el costo?"}
@@ -337,6 +339,7 @@ function DeliverModal({ order, onClose, onSaved }: { order: SpecialOrder; onClos
 
   const finalPrice = parseAmount(price);
   const realCost   = parseAmount(cost);
+  const owner      = useIsOwner();
   const balance    = finalPrice - order.advance;
   const owes       = balance > 0;
   const partialAmt = parseAmount(partial);
@@ -441,7 +444,7 @@ function DeliverModal({ order, onClose, onSaved }: { order: SpecialOrder; onClos
                 {fmt(balance >= 0 ? leftOwing : Math.abs(balance))}
               </span>
             </div>
-            {cost !== "" && (
+            {owner && cost !== "" && (
               <div className="flex justify-between border-t border-ink-200 pt-1.5">
                 <span className="text-ink-500">Ganancia</span>
                 <span className={finalPrice - realCost >= 0 ? "text-green-600 font-semibold" : "text-red-500 font-semibold"}>
@@ -522,6 +525,7 @@ function OrderCard({
   const stepIndex = SPECIAL_ORDER_FLOW.indexOf(order.status);
   const next      = stepIndex >= 0 && stepIndex < SPECIAL_ORDER_FLOW.length - 1 ? SPECIAL_ORDER_FLOW[stepIndex + 1] : null;
   const pending   = Math.max(0, order.estimated_price - order.advance);
+  const owner     = useIsOwner();
 
   // El cliente (nombre, teléfono, WhatsApp) va en la cabecera del grupo.
   return (
@@ -567,7 +571,7 @@ function OrderCard({
         </div>
       </div>
 
-      {active && order.estimated_cost !== null && order.estimated_price > 0 && (
+      {owner && active && order.estimated_cost !== null && order.estimated_price > 0 && (
         <p className="text-[11.5px] text-ink-400">
           Ganancia proyectada: {fmt(order.estimated_price - order.estimated_cost)} (no cuenta hasta entregar)
         </p>

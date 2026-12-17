@@ -5,7 +5,7 @@ import type { User } from "@supabase/supabase-js";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
-export type UserRole = "admin" | "customer";
+export type UserRole = "admin" | "staff" | "customer";
 
 export interface UserProfile {
   id: string;

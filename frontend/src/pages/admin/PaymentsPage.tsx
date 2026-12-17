@@ -39,6 +39,7 @@ import {
   RefundRow, MobileRefundCard,
   ExternalSaleRow, MobileExternalSaleCard,
 } from "../../components/payments/MovementRows";
+import { useIsOwner } from "../../hooks/useIsOwner";
 
 // ── External sale modal ────────────────────────────────────────────────────
 
@@ -72,7 +73,8 @@ function ExternalSaleModal({
   const sale   = parseFloat(salePrice.replace(/[^0-9.]/g, "")) || 0;
   const abono  = parseFloat(initialPayment.replace(/[^0-9.]/g, "")) || 0;
   const profit = sale - cost;
-  const showProfit = cost > 0 || sale > 0;
+  const owner      = useIsOwner();
+  const showProfit = owner && (cost > 0 || sale > 0);
 
   const rawPhone  = phone.replace(/\D/g, "").slice(0, 8);
   const customerId   = match?.phone === rawPhone ? match.customer_id : null;

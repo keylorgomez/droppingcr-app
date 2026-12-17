@@ -8,6 +8,7 @@ import { LiveStock }     from "./hooks/useLiveStock";
 import CartDrawer        from "./components/ui/CartDrawer";
 import CompleteProfileModal from "./components/ui/CompleteProfileModal";
 import { useAuth }       from "./context/AuthContext";
+import { isBackoffice, isOwner } from "./lib/roles";
 import { CartProvider }  from "./context/CartContext";
 import { ROUTES }        from "./constants/app";
 
@@ -51,7 +52,16 @@ function useDismissSplash() {
 function AdminRoute({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
-  if (!user || user.role !== "admin") return <Navigate to={ROUTES.HOME} replace />;
+  if (!isBackoffice(user)) return <Navigate to={ROUTES.HOME} replace />;
+  return <>{children}</>;
+}
+
+// Ganancias y reparto: solo dueños. Un colaborador cae al dashboard.
+function OwnerRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!isBackoffice(user)) return <Navigate to={ROUTES.HOME} replace />;
+  if (!isOwner(user)) return <Navigate to="/admin/dashboard" replace />;
   return <>{children}</>;
 }
 
@@ -111,7 +121,7 @@ export default function App() {
                 <Route path="/admin/pedidos"           element={<AdminRoute><OrdersPage /></AdminRoute>} />
                 <Route path="/admin/dashboard"         element={<AdminRoute><Dashboard /></AdminRoute>} />
                 <Route path="/admin/movimientos"       element={<AdminRoute><PaymentsPage /></AdminRoute>} />
-                <Route path="/admin/ganancias"         element={<AdminRoute><PayoutsPage /></AdminRoute>} />
+                <Route path="/admin/ganancias"         element={<OwnerRoute><PayoutsPage /></OwnerRoute>} />
                 <Route path="/admin/gastos"            element={<AdminRoute><ExpensesPage /></AdminRoute>} />
                 <Route path="/admin/etiquetas"         element={<AdminRoute><LabelsPage /></AdminRoute>} />
                 <Route path="/admin/encargos"          element={<AdminRoute><SpecialOrdersPage /></AdminRoute>} />

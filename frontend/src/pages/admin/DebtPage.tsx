@@ -20,6 +20,7 @@ import { MS_PER_DAY } from "../../constants/app";
 import { SINPE_MOVIL } from "../../config/payments";
 import CopyButton from "../../components/ui/CopyButton";
 import { phoneForCopy } from "../../lib/clipboard";
+import { isBackoffice } from "../../lib/roles";
 
 // ── Antigüedad de la deuda ─────────────────────────────────────────────────
 // Lo que lleva más de 30 días es lo que hay que perseguir primero.
@@ -337,7 +338,7 @@ export default function DebtPage() {
   const navigate = useNavigate();
   const { user, isLoading: authLoading } = useAuth();
 
-  if (!authLoading && (!user || user.role !== "admin")) {
+  if (!authLoading && (!user || !isBackoffice(user))) {
     navigate("/", { replace: true });
   }
 

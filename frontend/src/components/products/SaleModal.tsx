@@ -18,6 +18,7 @@ import { cn } from "../../lib/utils";
 import { discountedPrice, cleanPhoneInput } from "../../lib/formatters";
 import { type ProductVariant } from "../../services/productService";
 import { lookupCustomerByPhone } from "../../services/customerService";
+import { useIsOwner } from "../../hooks/useIsOwner";
 
 // ── Shared style ───────────────────────────────────────────────────────────
 
@@ -52,6 +53,7 @@ export default function SaleModal({
   onSuccess,
   correosOnly = false,
 }: SaleModalProps) {
+  const owner = useIsOwner();
   const effectivePrice    = discountPercentage > 0
     ? discountedPrice(priceSale, discountPercentage)
     : priceSale;
@@ -327,7 +329,7 @@ export default function SaleModal({
             {(() => {
               const soldPrice    = Number(priceSold);
               const purchaseCost = pricePurchase;
-              if (!soldPrice || !purchaseCost) return null;
+              if (!owner || !soldPrice || !purchaseCost) return null;
 
               const profit    = soldPrice - purchaseCost;
               const marginPct = Math.round((profit / purchaseCost) * 100);

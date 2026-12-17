@@ -29,6 +29,7 @@ import { discountedPrice } from "../lib/formatters";
 import { readCatalogState } from "../lib/catalogState";
 import { SHIPPING_RATES } from "../config/shipping";
 import { SINPE_MOVIL } from "../config/payments";
+import { isBackoffice } from "../lib/roles";
 
 const colones = (amount: number) => `₡${amount.toLocaleString("en-US")}`;
 
@@ -246,7 +247,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { addItem } = useCart();
-  const isAdmin  = user?.role === "admin";
+  const isAdmin  = isBackoffice(user);
 
   const [addingToCart, setAddingToCart] = useState(false);
   const [sizeError,    setSizeError]    = useState(false);

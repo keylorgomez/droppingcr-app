@@ -16,6 +16,8 @@ import {
 } from "../../services/analyticsService";
 import { fmt as fmtFull, fmtCompact as fmt } from "../../lib/formatters";
 import { QUERY_KEYS } from "../../constants/queryKeys";
+import { useAuth } from "../../context/AuthContext";
+import { isOwner } from "../../lib/roles";
 
 interface ChartTooltipProps {
   active?: boolean;
@@ -107,6 +109,9 @@ const PERIODS: Period[] = ["month", "last_month", "30d", "year", "all"];
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  // Un colaborador ve ventas, cobros y pedidos, pero no costos ni ganancia.
+  const owner    = isOwner(user);
   // Los primeros días del mes "Este mes" está casi en cero y el Top 5 y la
   // gráfica salen vacíos: ahí arranca en los últimos 30 días.
   const [period, setPeriod] = useState<Period>(() => (new Date().getDate() <= 3 ? "30d" : "month"));
@@ -185,7 +190,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 -mt-2">
+        {owner && <div className="flex items-center gap-3 -mt-2">
           <button
             onClick={handleExport}
             disabled={exporting}
@@ -195,7 +200,7 @@ export default function Dashboard() {
             {exporting ? "Exportando…" : `Exportar ventas (${PERIOD_LABELS[period].toLowerCase()})`}
           </button>
           {exportMsg && <span className="text-[11px] text-ink-400">{exportMsg}</span>}
-        </div>
+        </div>}
 
         {/* Si la base no responde, decirlo en vez de dejar el esqueleto eterno */}
         {statsError && (
@@ -205,9 +210,9 @@ export default function Dashboard() {
         )}
 
         {/* ── KPIs del periodo ─────────────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className={`grid grid-cols-2 gap-3 ${owner ? "lg:grid-cols-4" : ""}`}>
           {statsError ? null : loadingStats || !stats ? (
-            Array.from({ length: 4 }).map((_, i) => (
+            Array.from({ length: owner ? 4 : 2 }).map((_, i) => (
               <Skeleton key={i} className="h-28 rounded-2xl" />
             ))
           ) : (
@@ -220,14 +225,14 @@ export default function Dashboard() {
                 icon={ShoppingBag}
                 accent="bg-brand-primary/10 text-brand-primary"
               />
-              <KPICard
+              {owner && <KPICard
                 title="Margen bruto"
                 value={fmtFull(stats.gross_margin)}
                 delta={<Delta now={stats.gross_margin} before={before?.gross_margin} />}
                 sub={`${marginPct}% sobre ventas`}
                 icon={TrendingUp}
                 accent="bg-green-50 text-green-600"
-              />
+              />}
               <KPICard
                 title="Gastos operativos"
                 value={fmtFull(stats.operating_expenses)}
@@ -235,14 +240,14 @@ export default function Dashboard() {
                 icon={Receipt}
                 accent="bg-red-50 text-red-500"
               />
-              <KPICard
+              {owner && <KPICard
                 title="Utilidad neta"
                 value={fmtFull(stats.net_profit)}
                 delta={<Delta now={stats.net_profit} before={before?.net_profit} />}
                 sub={stats.retained > 0 ? "Margen − gastos + retenido" : "Margen − gastos operativos"}
                 icon={Wallet}
                 accent={stats.net_profit >= 0 ? "bg-green-50 text-green-600" : "bg-red-50 text-red-500"}
-              />
+              />}
             </>
           )}
         </div>
@@ -261,7 +266,7 @@ export default function Dashboard() {
         )}
 
         {/* Plata de cancelaciones que no se devolvió: ya está sumada en la utilidad */}
-        {stats && stats.retained > 0 && (
+        {owner && stats && stats.retained > 0 && (
           <div className="rounded-2xl border border-ink-100 bg-white px-4 py-3 text-xs text-ink-500 flex flex-wrap gap-x-4 gap-y-1">
             <span className="font-semibold text-ink-700">Retenido de cancelaciones {fmtFull(stats.retained)}</span>
             <span className="opacity-70">Adelantos o partes que no se devolvieron; ya incluido en la utilidad neta.</span>
@@ -283,7 +288,7 @@ export default function Dashboard() {
 
         {/* ── Indicadores a hoy ────────────────────────────────────── */}
         {stats && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className={`grid grid-cols-2 gap-3 ${owner ? "lg:grid-cols-4" : ""}`}>
             <KPICard
               title="Ticket promedio"
               value={fmtFull(Math.round(avgTicket))}
@@ -299,25 +304,25 @@ export default function Dashboard() {
               icon={AlertCircle}
               accent="bg-amber-50 text-amber-600"
             />
-            <KPICard
+            {owner && <KPICard
               title="Inventario"
               value={fmtFull(stats.stock_cost)}
               sub="En bodega, a costo"
               icon={Package}
               accent="bg-ink-50 text-ink-700"
-            />
-            <KPICard
+            />}
+            {owner && <KPICard
               title="Caja del negocio"
               value={fmtFull(stats.available)}
               sub="Ganancia cobrada no repartida"
               icon={Wallet}
               accent={stats.available >= 0 ? "bg-green-50 text-green-600" : "bg-red-50 text-red-500"}
-            />
+            />}
           </div>
         )}
 
         {/* ── AreaChart: Ventas vs Costos 30 días ──────────────────── */}
-        <ChartCard title={`Ventas vs costo — ${PERIOD_LABELS[period].toLowerCase()}`}>
+        <ChartCard title={`${owner ? "Ventas vs costo" : "Ventas"} — ${PERIOD_LABELS[period].toLowerCase()}`}>
           {loadingArea ? (
             <Skeleton className="h-64" />
           ) : (
@@ -353,9 +358,9 @@ export default function Dashboard() {
                 <Area type="monotone" dataKey="ventas" name="Ventas"
                   stroke="#16a34a" strokeWidth={2}
                   fill="url(#gVentas)" dot={false} activeDot={{ r: 4 }} />
-                <Area type="monotone" dataKey="costos" name="Costos"
+                {owner && <Area type="monotone" dataKey="costos" name="Costos"
                   stroke="#ef4444" strokeWidth={2}
-                  fill="url(#gCostos)" dot={false} activeDot={{ r: 4 }} />
+                  fill="url(#gCostos)" dot={false} activeDot={{ r: 4 }} />}
               </AreaChart>
             </ResponsiveContainer>
           )}
@@ -430,7 +435,7 @@ export default function Dashboard() {
 
         {/* ── Piezas quietas: plata parada en bodega ───────────────── */}
         {stale.length > 0 && (
-          <ChartCard title={`Sin venderse en más de 60 días — ${stale.length} ${stale.length === 1 ? "pieza" : "piezas"} · ${fmtFull(staleCost)} a costo`}>
+          <ChartCard title={`Sin venderse en más de 60 días — ${stale.length} ${stale.length === 1 ? "pieza" : "piezas"}${owner ? ` · ${fmtFull(staleCost)} a costo` : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2 -mt-3 mb-3">
               <p className="text-[11px] text-ink-400">
                 Candidatas a rebaja. Si se repite una marca o categoría, no volver a comprarla igual.
@@ -457,7 +462,7 @@ export default function Dashboard() {
                       {p.last_sold_at ? "" : " · nunca vendida"}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold tnum text-ink-700 shrink-0">{fmtFull(p.stock_cost)}</span>
+                  {owner && <span className="text-xs font-semibold tnum text-ink-700 shrink-0">{fmtFull(p.stock_cost)}</span>}
                 </Link>
               ))}
             </div>

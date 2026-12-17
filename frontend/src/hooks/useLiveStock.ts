@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { QUERY_KEYS } from "../constants/queryKeys";
 import { ROUTES } from "../constants/app";
+import { isBackoffice } from "../lib/roles";
 
 /**
  * Stock en vivo por websocket (Supabase Realtime sobre product_variants).
@@ -23,7 +24,7 @@ export function useLiveStock() {
   const { pathname } = useLocation();
 
   const enabled =
-    user?.role === "admin" ||
+    isBackoffice(user) ||
     pathname.startsWith(ROUTES.PRODUCT("")) ||
     pathname.startsWith(ROUTES.CART);
 

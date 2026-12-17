@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { externalSalePaid, type ExternalSale } from "../../services/externalSalesService";
 import { formatDate, displayPhone } from "../../lib/formatters";
 import CancelSaleDialog from "./CancelSaleDialog";
+import { useIsOwner } from "../../hooks/useIsOwner";
 
 /**
  * Detalle de una venta externa o de un encargo entregado. No tienen envío ni
@@ -16,11 +17,13 @@ export default function ExternalSaleDetailModal({ sale, onClose }: { sale: Exter
   const cancelled = sale.status === "cancelled";
   const paid      = externalSalePaid(sale);
   const kindLabel = sale.from_special_order ? "Encargo" : "Venta externa";
+  const owner     = useIsOwner();
 
   const rows: Array<[string, string]> = [
     ["Precio",   `₡${sale.sale_price.toLocaleString("en-US")}`],
-    ["Costo",    `₡${sale.cost_price.toLocaleString("en-US")}`],
-    ["Ganancia", cancelled ? "— (cancelada)" : `₡${(sale.sale_price - sale.cost_price).toLocaleString("en-US")}`],
+    ...(owner
+      ? [["Costo", `₡${sale.cost_price.toLocaleString("en-US")}`], ["Ganancia", cancelled ? "— (cancelada)" : `₡${(sale.sale_price - sale.cost_price).toLocaleString("en-US")}`]] as Array<[string, string]>
+      : []),
     ...(cancelled
       ? [["Devuelto", `₡${sale.refunded.toLocaleString("en-US")}`], ["Se quedó el negocio", `₡${sale.retained.toLocaleString("en-US")}`]] as Array<[string, string]>
       : [["Pagado", `₡${paid.toLocaleString("en-US")}`]] as Array<[string, string]>),

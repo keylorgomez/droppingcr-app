@@ -20,6 +20,7 @@ import { useAuth } from "../context/AuthContext";
 import { useSeo, breadcrumbJsonLd } from "../lib/seo";
 import { useToast } from "../components/ui/Toast";
 import { cn } from "../lib/utils";
+import { isBackoffice } from "../lib/roles";
 
 // "Ver más" de a 24 en vez de páginas de 12: diez páginas en celular cansaban.
 // `page` pasa a significar cuántos bloques hay cargados; así catalog_state no
@@ -84,7 +85,7 @@ export default function CatalogPage() {
   const location       = useLocation();
   const { user }       = useAuth();
   const { showToast }  = useToast();
-  const isAdmin        = user?.role === "admin";
+  const isAdmin        = isBackoffice(user);
   // /catalogo/<slug> es la URL de cada categoría; ?filter= queda por links viejos.
   const { slug: slugParam } = useParams();
   const filter         = slugParam ?? searchParams.get(PARAM.FILTER) ?? "";

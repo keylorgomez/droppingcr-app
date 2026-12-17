@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { X, User, ShoppingBag, LogOut, LayoutDashboard, Package, ClipboardList, CreditCard, Printer } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { UserRole } from "../../context/AuthContext";
+import { isBackoffice } from "../../lib/roles";
 
 interface SidebarUser {
   name: string;
@@ -39,7 +40,7 @@ const adminLinks = [
 
 export default function UserSidebar({ open, onClose, user, onLogout }: UserSidebarProps) {
   const navigate = useNavigate();
-  const links = user?.role === "admin" ? adminLinks : customerLinks;
+  const links = isBackoffice(user) ? adminLinks : customerLinks;
 
   return (
     <AnimatePresence>
@@ -82,10 +83,10 @@ export default function UserSidebar({ open, onClose, user, onLogout }: UserSideb
                   <div className="min-w-0">
                     <p className="text-[13.5px] text-bone truncate">{user.name}</p>
                     <p className="text-[12px] text-bone/45 truncate">{user.email}</p>
-                    {user.role === "admin" && (
+                    {isBackoffice(user) && (
                       <span className="inline-block mt-1.5 font-display uppercase text-[9px] tracking-widest2
                                        border border-bone/35 text-bone/70 px-1.5 py-1 leading-none">
-                        Admin
+                        {user.role === "staff" ? "Colaborador" : "Admin"}
                       </span>
                     )}
                   </div>

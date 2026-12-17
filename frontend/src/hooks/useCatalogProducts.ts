@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import { getProducts } from "../services/productService";
 import { QUERY_KEYS } from "../constants/queryKeys";
+import { isBackoffice } from "../lib/roles";
 
 /**
  * Catálogo compartido (home, catálogo, detalle, header, sidebar).
@@ -11,7 +12,7 @@ import { QUERY_KEYS } from "../constants/queryKeys";
  */
 export function useCatalogProducts() {
   const { user, isLoading: authLoading } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const isAdmin = isBackoffice(user);
   return useQuery({
     queryKey: [...QUERY_KEYS.PRODUCTS, isAdmin],
     queryFn:  () => getProducts(isAdmin),

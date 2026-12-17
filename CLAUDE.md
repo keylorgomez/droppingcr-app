@@ -288,6 +288,21 @@ Las listas largas usan `fetchAll()` (`lib/fetchAll.ts`): PostgREST corta en 1000
 |-----|--------|
 | `customer` | Catálogo, carrito, perfil, mis pedidos |
 | `admin` | Todo lo anterior + backoffice completo |
+| `staff` | Colaborador: backoffice operativo completo, sin Ganancias ni márgenes |
+
+**Dueño vs. colaborador.** `is_admin_user()` acepta `admin` y `staff` (todos los
+chequeos operativos); `is_owner_user()` solo `admin` y protege el reparto
+(`admin_payouts`, `get_admin_profiles`), los cambios de rol y los pagos a
+colaboradores. En el frontend: `isBackoffice()` / `isOwner()` (`lib/roles.ts`) y
+`useIsOwner()`; nunca comparar `role === "admin"` a mano. El colaborador **escribe**
+costos (crear producto, venta externa, entregar encargo) pero no ve margen,
+ganancia, utilidad ni caja. Ojo: eso último se oculta en la UI; `finance_summary`
+y el costo de cada pieza siguen siendo legibles para él por API.
+
+**Pagar a un colaborador** = `pay_collaborator()` (Ganancias → Colaboradores):
+crea un gasto `operating` categoría "Colaboración" con `expenses.collaborator_id`
+y su pago, en una transacción. Baja la utilidad antes del reparto; él ve su
+historial en su perfil. No cuenta en "por admin".
 
 La protección de rutas admin se hace en `App.tsx` con `<AdminRoute>`. Supabase RLS asegura que aunque alguien manipule el cliente, no pueda leer datos que no le corresponden.
 

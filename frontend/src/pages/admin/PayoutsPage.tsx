@@ -17,6 +17,7 @@ import { fmt, formatDate } from "../../lib/formatters";
 import { getFinanceSummary, periodRange } from "../../services/analyticsService";
 import { PAYOUT_SHARE, PAYOUT_SHARE_LABEL, payoutAllowance } from "../../config/finance";
 import { QUERY_KEYS } from "../../constants/queryKeys";
+import CollaboratorsSection from "../../components/payments/CollaboratorsSection";
 
 // ── Summary card ───────────────────────────────────────────────────────────
 
@@ -559,6 +560,8 @@ export default function PayoutsPage() {
             />
           </div>
         )}
+
+        <CollaboratorsSection />
 
         {/* Per-admin breakdown */}
         {payouts.length > 0 && (

@@ -26,6 +26,7 @@ import { QUERY_KEYS } from "../../constants/queryKeys";
 import { descriptionTemplate } from "../../lib/productCopy";
 import { isShoeProduct } from "../../lib/sizes";
 import { NEW_BADGE_DAYS } from "../../constants/domain";
+import { isBackoffice, isOwner } from "../../lib/roles";
 
 // ── Shared styles ──────────────────────────────────────────────────────────
 
@@ -110,7 +111,7 @@ export default function EditProductPage() {
   const queryClient    = useQueryClient();
 
   useEffect(() => {
-    if (!authLoading && (!user || user.role !== "admin")) navigate("/", { replace: true });
+    if (!authLoading && (!user || !isBackoffice(user))) navigate("/", { replace: true });
   }, [user, authLoading, navigate]);
 
   const { data: product, isLoading } = useQuery({
@@ -517,7 +518,7 @@ export default function EditProductPage() {
               const purchaseCost  = Number(pricePurchase);
               const salePrice     = Number(priceSale);
               const discountPct   = Number(discount) || 0;
-              if (!purchaseCost || !salePrice) return null;
+              if (!isOwner(user) || !purchaseCost || !salePrice) return null;
 
               const effectiveSalePrice = discountedPrice(salePrice, discountPct);
               const profit             = salePrice - purchaseCost;

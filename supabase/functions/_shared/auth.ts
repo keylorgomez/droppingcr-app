@@ -47,7 +47,7 @@ export async function getCaller(req: Request): Promise<Caller | null> {
   return {
     id:      data.user.id,
     email:   data.user.email ?? null,
-    isAdmin: profile?.role === "admin",
+    isAdmin: profile?.role === "admin" || profile?.role === "staff",
   };
 }
 

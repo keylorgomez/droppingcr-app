@@ -10,6 +10,7 @@ import {
   isInstallmentExternalSale,
   type ExternalSale,
 } from "../../services/externalSalesService";
+import { useIsOwner } from "../../hooks/useIsOwner";
 
 // ── Unified movement entry (shared with PaymentsPage) ─────────────────────
 
@@ -492,6 +493,7 @@ function externalBadge(sale: ExternalSale): { label: string; cls: string } {
 
 export function ExternalSaleRow({ sale, onClick }: { sale: ExternalSale; onClick?: () => void }) {
   const profit = sale.sale_price - sale.cost_price;
+  const owner  = useIsOwner();
   // A pagos la fila es un registro de la venta, no un ingreso: la plata entra
   // por los abonos, que aparecen como filas de pago aparte. Mostrarla con la
   // flecha verde y el monto en fuerte haría creer que ya entró.
@@ -534,10 +536,10 @@ export function ExternalSaleRow({ sale, onClick }: { sale: ExternalSale; onClick
                       truncate max-w-[160px]">
           {sale.product_name}
         </p>
-        <span className="inline-block mt-0.5 text-[10px] rounded-full px-2 py-0.5
+        {owner && <span className="inline-block mt-0.5 text-[10px] rounded-full px-2 py-0.5
                          bg-purple-50 text-purple-500">
           {sale.status === "cancelled" ? "Sin ganancia (cancelada)" : `Ganancia: ₡${profit.toLocaleString("en-US")}`}
-        </span>
+        </span>}
         {sale.remaining > 0 && (
           <span className="inline-block mt-0.5 ml-1 text-[10px] rounded-full px-2 py-0.5
                            bg-amber-50 text-amber-700">
@@ -580,6 +582,7 @@ export function ExternalSaleRow({ sale, onClick }: { sale: ExternalSale; onClick
 
 export function MobileExternalSaleCard({ sale, onClick }: { sale: ExternalSale; onClick?: () => void }) {
   const profit = sale.sale_price - sale.cost_price;
+  const owner  = useIsOwner();
   const aPagos = isInstallmentExternalSale(sale);
   return (
     <motion.div
@@ -616,9 +619,9 @@ export function MobileExternalSaleCard({ sale, onClick }: { sale: ExternalSale; 
             {externalBadge(sale).label}
           </span>
         </div>
-        <p className="text-[11px] text-purple-500">
+        {owner && <p className="text-[11px] text-purple-500">
           {sale.status === "cancelled" ? "Sin ganancia (cancelada)" : `Ganancia: ₡${profit.toLocaleString("en-US")}`}
-        </p>
+        </p>}
         {(sale.guest_name || sale.guest_phone) && (
           <p className="text-[11px] text-ink-500">
             {sale.guest_name ?? displayPhone(sale.guest_phone)}

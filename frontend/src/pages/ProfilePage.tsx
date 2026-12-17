@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import { updateProfile } from "../services/profileService";
 import { getMyPayouts, type AdminPayout } from "../services/payoutsService";
+import { getCollaboratorPayments } from "../services/collaboratorsService";
 import { useToast } from "../components/ui/Toast";
 import Header from "../components/ui/Header";
 import { QUERY_KEYS } from "../constants/queryKeys";
@@ -81,10 +82,13 @@ function ProfileSkeleton() {
 
 // ── Admin payouts section ──────────────────────────────────────────────────
 
-function AdminPayoutsSection({ userId }: { userId: string }) {
-  const { data: payouts = [], isLoading } = useQuery({
-    queryKey: QUERY_KEYS.MY_PAYOUTS(userId),
-    queryFn:  () => getMyPayouts(userId),
+type PaymentLine = Pick<AdminPayout, "id" | "amount" | "note" | "paid_at">;
+
+/** Dueño: sus abonos del reparto. Colaborador: lo que se le pagó por ayudar. */
+function AdminPayoutsSection({ userId, collaborator = false }: { userId: string; collaborator?: boolean }) {
+  const { data: payouts = [], isLoading } = useQuery<PaymentLine[]>({
+    queryKey: collaborator ? QUERY_KEYS.COLLABORATOR_PAYMENTS(userId) : QUERY_KEYS.MY_PAYOUTS(userId),
+    queryFn:  () => (collaborator ? getCollaboratorPayments(userId) : getMyPayouts(userId)),
   });
 
   const total = payouts.reduce((s, p) => s + p.amount, 0);
@@ -95,7 +99,7 @@ function AdminPayoutsSection({ userId }: { userId: string }) {
         <div className="flex items-center gap-2">
           <Coins size={15} className="text-brand-accent" strokeWidth={1.8} />
           <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-            Mis abonos de ganancia
+            {collaborator ? "Mis pagos por colaborar" : "Mis abonos de ganancia"}
           </span>
         </div>
         {!isLoading && payouts.length > 0 && (
@@ -115,13 +119,13 @@ function AdminPayoutsSection({ userId }: { userId: string }) {
 
       {!isLoading && payouts.length === 0 && (
         <p className="text-xs text-ink-300 text-center py-6">
-          Aún no tienes abonos registrados.
+          {collaborator ? "Todavía no hay pagos registrados." : "Aún no tienes abonos registrados."}
         </p>
       )}
 
       {!isLoading && payouts.length > 0 && (
         <div className="flex flex-col gap-2">
-          {payouts.map((p: AdminPayout) => (
+          {payouts.map((p) => (
             <div
               key={p.id}
               className="flex items-center justify-between rounded-btn border border-ink-100
@@ -196,7 +200,7 @@ export default function ProfilePage() {
 
   if (isLoading || !user) return <ProfileSkeleton />;
 
-  const roleLabel = user.role === "admin" ? "Administrador" : "Cliente";
+  const roleLabel = user.role === "admin" ? "Administrador" : user.role === "staff" ? "Colaborador" : "Cliente";
 
   return (
     <>
@@ -288,10 +292,10 @@ export default function ProfilePage() {
         </form>
 
         {/* Admin payouts history */}
-        {user.role === "admin" && (
+        {(user.role === "admin" || user.role === "staff") && (
           <>
             <div className="border-t border-ink-100 mt-6 mb-6" />
-            <AdminPayoutsSection userId={user.id} />
+            <AdminPayoutsSection userId={user.id} collaborator={user.role === "staff"} />
           </>
         )}
 
